@@ -1,0 +1,3336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal MCQ Study System</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --correct-bg: #dcfce7;
+      --correct-border: #16a34a;
+      --correct-text: #14532d;
+      --wrong-bg: #fee2e2;
+      --wrong-border: #dc2626;
+      --wrong-text: #7f1d1d;
+      --note-bg: #eff6ff;
+      --note-border: #3b82f6;
+      --star-color: #f59e0b;
+      --rev-color: #8b5cf6;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 14px;
+    }
+
+    body, button { overflow-wrap: anywhere; }
+    .history-row > div, .option-btn > span, .form-group, .filter-column { min-width: 0; }
+    #import-file { max-width: 100%; }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Navigation */
+    .nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--card);
+      padding: 6px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .nav-btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .nav-btn:not(.active):hover {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    /* Cards & Inputs */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    select, input[type="text"], textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.94rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+
+    select:focus, input[type="text"]:focus, textarea:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: #cbd5e1;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-danger:hover {
+      background: #fecaca;
+    }
+
+    .btn-warning {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #f59e0b;
+    }
+
+    .btn-warning:hover {
+      background: #fde68a;
+    }
+
+    .btn-outline {
+      background: #fff;
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-outline:hover {
+      background: #f8fafc;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Quiz Control Bar */
+    .quiz-controls {
+      padding: 14px;
+    }
+
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .controls-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Collapsible Multi-Select Filter Panel */
+    .filter-drawer {
+      margin-top: 12px;
+      padding: 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .filter-drawer-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 680px) {
+      .filter-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .filter-column {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px;
+    }
+
+    .filter-col-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.03em;
+    }
+
+    .filter-group-block {
+      margin-bottom: 8px;
+    }
+
+    .filter-check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      font-size: 0.86rem;
+      padding: 3px 0;
+      cursor: pointer;
+      word-break: break-word;
+    }
+
+    .filter-check-row.sub-row {
+      padding-left: 20px;
+      font-size: 0.82rem;
+      color: #334155;
+    }
+
+    .filter-check-row input {
+      width: 15px;
+      height: 15px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      accent-color: var(--primary);
+    }
+
+    /* Active Question Card */
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .badges-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .badge-subject {
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+
+    .badge-subtopic {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+
+    .badge-region {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge-missed {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .star-btn, .rev-btn {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+
+    .star-btn.starred {
+      background: #fef3c7;
+      border-color: var(--star-color);
+      color: #b45309;
+    }
+
+    .rev-btn.revised {
+      background: #f3e8ff;
+      border-color: var(--rev-color);
+      color: #6d28d9;
+    }
+
+    .question-text {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      white-space: pre-line;
+    }
+
+    /* Think Before You See Recall Box */
+    .recall-box {
+      padding: 24px 16px;
+      background: #f8fafc;
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    .recall-prompt {
+      font-size: 0.94rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .option-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      min-height: 46px;
+      background: #f8fafc;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.96rem;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .option-btn:hover:not(.locked) {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    .option-btn.locked {
+      cursor: default;
+    }
+
+    .option-letter {
+      font-weight: 700;
+      min-width: 22px;
+    }
+
+    .option-btn.correct {
+      background: var(--correct-bg);
+      border-color: var(--correct-border);
+      color: var(--correct-text);
+      font-weight: 600;
+    }
+
+    .option-btn.wrong {
+      background: var(--wrong-bg);
+      border-color: var(--wrong-border);
+      color: var(--wrong-text);
+      font-weight: 600;
+    }
+
+    .explanation-box {
+      margin-top: 16px;
+      padding: 13px 15px;
+      background: var(--note-bg);
+      border-left: 4px solid var(--note-border);
+      border-radius: 6px;
+      font-size: 0.94rem;
+    }
+
+    .explanation-title {
+      font-weight: 700;
+      color: #1e40af;
+      margin-bottom: 4px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .explanation-body {
+      white-space: pre-line;
+    }
+
+    .quiz-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .shortcut-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 620px) {
+      .shortcut-hint {
+        display: none;
+      }
+    }
+
+    /* Summary */
+    .summary-box {
+      text-align: center;
+      padding: 18px 10px;
+    }
+
+    .summary-score {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin: 8px 0;
+    }
+
+    .summary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    /* Manage & Trash Forms & Lists */
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 620px) {
+      .three-col, .two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .manage-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .bulk-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #f1f5f9;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .manage-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+      background: #f8fafc;
+    }
+
+    .manage-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .manage-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .manage-item-q {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+
+    .manage-item-meta {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .pagination-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    /* Backup & History */
+    .backup-banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      color: #14532d;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+      line-height: 1.6;
+    }
+
+    .backup-banner.warn {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #f8fafc;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .status-msg {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .import-warning-box {
+      margin-top: 10px;
+      padding: 11px 13px;
+      border-radius: 7px;
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    .import-warning-box ul {
+      margin-top: 6px;
+      padding-left: 18px;
+    }
+
+    .fatal-banner {
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: var(--wrong-bg);
+      border: 1px solid var(--wrong-border);
+      color: var(--wrong-text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="fatal-error-banner" class="fatal-banner hidden"></div>
+
+    <!-- Top Navigation -->
+    <nav class="nav-bar">
+      <button id="tab-quiz" class="nav-btn active" type="button">Practice Quiz</button>
+      <button id="tab-manage" class="nav-btn" type="button">Manage MCQs (<span id="nav-count">0</span>)</button>
+      <button id="tab-trash" class="nav-btn" type="button">Trash (<span id="trash-nav-count">0</span>)</button>
+      <button id="tab-backup" class="nav-btn" type="button">Backup &amp; Sync</button>
+    </nav>
+
+    <!-- =====================================================================
+         VIEW 1: PRACTICE QUIZ
+         ===================================================================== -->
+    <section id="view-quiz">
+      <div class="card quiz-controls">
+        <div class="controls-top">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button id="toggle-filter-btn" class="btn btn-outline btn-sm" type="button">
+              Filter Topics, Region &amp; Files (All) &#9662;
+            </button>
+            <select id="session-length" style="width: auto; padding: 6px 10px; font-size: 0.85rem;" aria-label="Session Length">
+              <option value="ALL">Length: All</option>
+              <option value="10">Length: 10 Qs</option>
+              <option value="25" selected>Length: 25 Qs</option>
+              <option value="50">Length: 50 Qs</option>
+              <option value="100">Length: 100 Qs</option>
+            </select>
+          </div>
+          <button id="restart-btn" class="btn btn-secondary btn-sm" type="button">Restart</button>
+        </div>
+
+        <div class="controls-bottom">
+          <label class="toggle-label">
+            <input type="checkbox" id="think-mode" />
+            Think Before You See
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="filter-starred" />
+            &#9733; Important Only (<span id="starred-count">0</span>)
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="filter-revision" />
+            &#8635; Extra Revision Only (<span id="revision-count">0</span>)
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="filter-unattempted" />
+            Unattempted Only (<span id="unattempted-count">0</span>)
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="filter-missed" />
+            Missed Only (<span id="missed-count">0</span>)
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="shuffle-qs" checked />
+            Shuffle Qs
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="shuffle-opts" checked />
+            Shuffle Opts
+          </label>
+        </div>
+
+        <!-- Multi-Select Filter Drawer -->
+        <div id="filter-drawer" class="filter-drawer hidden">
+          <div class="filter-drawer-header">
+            <input type="text" id="filter-search" placeholder="Search subjects, subtopics, states, or files..." style="max-width: 310px; padding: 6px 10px; font-size: 0.85rem;" />
+            <div style="display: flex; gap: 6px;">
+              <button id="clear-filters-btn" class="btn btn-secondary btn-sm" type="button">Clear All Filters</button>
+              <button id="apply-filters-btn" class="btn btn-primary btn-sm" type="button">Done</button>
+            </div>
+          </div>
+          <div id="filter-grid" class="filter-grid">
+            <div class="filter-column">
+              <div class="filter-col-title">Subjects &amp; Subtopics</div>
+              <div id="filter-subjects-tree"></div>
+            </div>
+            <div class="filter-column">
+              <div class="filter-col-title">State / Region</div>
+              <div id="filter-regions-list"></div>
+            </div>
+            <div class="filter-column">
+              <div class="filter-col-title">Uploaded File / Batch</div>
+              <div id="filter-files-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Question Card -->
+      <div id="quiz-active-area" class="card">
+        <div class="quiz-meta">
+          <span id="progress-text">Question 1 of 1</span>
+          <span id="score-text">Score: 0 / 0</span>
+        </div>
+
+        <div class="card-header-row">
+          <div id="question-badges" class="badges-wrap"></div>
+          <div class="card-header-actions">
+            <button id="star-toggle-btn" class="star-btn" type="button" title="Shortcut: S">&#9734; Mark Important</button>
+            <button id="rev-toggle-btn" class="rev-btn" type="button" title="Shortcut: R">&#8635; Mark Revision</button>
+          </div>
+        </div>
+
+        <div id="question-text" class="question-text"></div>
+
+        <!-- Think Before You See Gate -->
+        <div id="recall-box" class="recall-box hidden">
+          <div class="recall-prompt">Recall the answer from memory first, then reveal the four choices to verify:</div>
+          <button id="show-options-btn" class="btn btn-primary" type="button">Show Options</button>
+        </div>
+
+        <div id="options-container" class="options-list"></div>
+
+        <div id="explanation-box" class="explanation-box hidden">
+          <div class="explanation-title">Explanatory Note</div>
+          <div id="explanation-text" class="explanation-body"></div>
+        </div>
+
+        <div class="quiz-footer">
+          <button id="prev-btn" class="btn btn-secondary" type="button">&larr; Previous</button>
+          <button id="next-btn" class="btn btn-primary" type="button">Next &rarr;</button>
+        </div>
+        <div class="shortcut-hint">Keyboard shortcuts: Space/Enter to show options &bull; A/B/C/D or 1-4 to answer &bull; S to star &bull; R for extra revision &bull; Enter for next</div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="quiz-empty-area" class="card hidden">
+        <p style="margin-bottom: 10px;">No questions match your current filter selection.</p>
+        <button id="empty-reset-btn" class="btn btn-secondary btn-sm" type="button">Reset Filters</button>
+      </div>
+
+      <!-- Summary Screen -->
+      <div id="quiz-summary-area" class="card summary-box hidden">
+        <h2>Session Completed</h2>
+        <div id="summary-score" class="summary-score">0 / 0 (0%)</div>
+        <p id="summary-details" style="color: var(--muted);"></p>
+        <div class="summary-actions">
+          <button id="retry-wrong-btn" class="btn btn-warning hidden" type="button">Retry Wrong Answers</button>
+          <button id="restart-summary-btn" class="btn btn-primary" type="button">Start New Session</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 2: MANAGE MCQS
+         ===================================================================== -->
+    <section id="view-manage" class="hidden">
+      <!-- Add / Edit Question Form -->
+      <div class="card">
+        <h2 id="form-title" style="margin-bottom: 12px; font-size: 1.12rem;">Add New Question</h2>
+        <form id="mcq-form" class="form-grid">
+          <div class="three-col">
+            <div class="form-group">
+              <label for="input-subject">Subject (Defaults to General)</label>
+              <input type="text" id="input-subject" list="list-subjects" placeholder="e.g., History, Polity" />
+              <datalist id="list-subjects"></datalist>
+            </div>
+            <div class="form-group">
+              <label for="input-subtopic">Subtopic (Optional)</label>
+              <input type="text" id="input-subtopic" list="list-subtopics" placeholder="e.g., Modern History" />
+              <datalist id="list-subtopics"></datalist>
+            </div>
+            <div class="form-group">
+              <label for="input-region">State / Region</label>
+              <input type="text" id="input-region" list="list-regions" placeholder="e.g., Meghalaya, National / General" />
+              <datalist id="list-regions"></datalist>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="input-question">Question *</label>
+            <textarea id="input-question" rows="3" required placeholder="Enter the multiple-choice question..."></textarea>
+          </div>
+
+          <div class="two-col">
+            <div class="form-group">
+              <label for="input-opt-0">Option A *</label>
+              <input type="text" id="input-opt-0" required placeholder="Option A" />
+            </div>
+            <div class="form-group">
+              <label for="input-opt-1">Option B *</label>
+              <input type="text" id="input-opt-1" required placeholder="Option B" />
+            </div>
+            <div class="form-group">
+              <label for="input-opt-2">Option C *</label>
+              <input type="text" id="input-opt-2" required placeholder="Option C" />
+            </div>
+            <div class="form-group">
+              <label for="input-opt-3">Option D *</label>
+              <input type="text" id="input-opt-3" required placeholder="Option D" />
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="form-group">
+              <label for="input-correct">Correct Option *</label>
+              <select id="input-correct">
+                <option value="0">Option A</option>
+                <option value="1">Option B</option>
+                <option value="2">Option C</option>
+                <option value="3">Option D</option>
+              </select>
+            </div>
+            <div class="form-group" style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-bottom: 6px;">
+              <label class="toggle-label">
+                <input type="checkbox" id="input-starred" />
+                &#9733; Mark as Important
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="input-revision" />
+                &#8635; Mark for Extra Revision
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="input-explanation">Explanatory Note *</label>
+            <textarea id="input-explanation" rows="3" required placeholder="Explain why the correct option is right..."></textarea>
+          </div>
+
+          <div style="display: flex; gap: 10px;">
+            <button type="submit" id="save-btn" class="btn btn-primary">Save Question</button>
+            <button type="button" id="cancel-edit-btn" class="btn btn-secondary hidden">Cancel Edit</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Bulk Rename / Merge Categories -->
+      <div class="card">
+        <h2 style="font-size: 1.05rem; margin-bottom: 8px;">Bulk Rename or Merge Categories</h2>
+        <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 10px;">
+          Fix spelling variations across all matching questions at once. Entering an existing name merges them automatically.
+        </p>
+        <div class="three-col" style="align-items: end;">
+          <div class="form-group">
+            <label for="rename-field">Category Type</label>
+            <select id="rename-field">
+              <option value="subject">Subject</option>
+              <option value="subtopic">Subtopic</option>
+              <option value="region">State / Region</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rename-old">Current Name</label>
+            <select id="rename-old"></select>
+          </div>
+          <div class="form-group">
+            <label for="rename-new">New Name</label>
+            <input type="text" id="rename-new" placeholder="Type new name..." />
+          </div>
+        </div>
+        <button id="rename-submit-btn" class="btn btn-secondary btn-sm" style="margin-top: 10px;" type="button">Apply Rename / Merge</button>
+      </div>
+
+      <!-- Paginated Saved Questions List -->
+      <div class="card">
+        <div class="manage-toolbar">
+          <h2 style="font-size: 1.1rem;">Saved Questions (<span id="manage-filtered-count">0</span>)</h2>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="manage-status-filter" style="width: auto; padding: 6px 10px; font-size: 0.85rem;">
+              <option value="ALL">All Statuses</option>
+              <option value="STARRED">&#9733; Important Only</option>
+              <option value="REVISION">&#8635; Extra Revision Only</option>
+              <option value="BOTH">&#9733; + &#8635; Both Marked</option>
+              <option value="MISSED">Missed on Last Attempt</option>
+              <option value="UNATTEMPTED">Unattempted Only</option>
+            </select>
+            <input type="text" id="manage-search" placeholder="Search text, subject, region, file..." style="width: 230px; padding: 6px 10px; font-size: 0.85rem;" />
+          </div>
+        </div>
+
+        <div class="bulk-bar">
+          <label class="toggle-label" style="font-size: 0.84rem;">
+            <input type="checkbox" id="select-page-checkbox" />
+            Select All on Page
+          </label>
+          <button id="delete-selected-btn" class="btn btn-danger btn-sm hidden" type="button">Move Selected to Trash (0)</button>
+        </div>
+
+        <div id="manage-list"></div>
+
+        <div class="pagination-bar">
+          <button id="page-prev-btn" class="btn btn-secondary btn-sm" type="button">&larr; Prev 50</button>
+          <span id="page-info">Page 1 of 1</span>
+          <button id="page-next-btn" class="btn btn-secondary btn-sm" type="button">Next 50 &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 3: RECYCLE BIN (TRASH)
+         ===================================================================== -->
+    <section id="view-trash" class="hidden">
+      <div class="card">
+        <div class="manage-toolbar">
+          <div>
+            <h2 style="font-size: 1.1rem;">Recycle Bin (<span id="trash-filtered-count">0</span>)</h2>
+            <p style="font-size: 0.85rem; color: var(--muted); margin-top: 2px;">
+              Deleted questions stay here safely until you restore them or remove them permanently.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="trash-search" placeholder="Search trashed questions..." style="width: 220px; padding: 6px 10px; font-size: 0.85rem;" />
+            <button id="empty-trash-btn" class="btn btn-danger btn-sm hidden" type="button">Empty Trash</button>
+          </div>
+        </div>
+
+        <div class="bulk-bar">
+          <label class="toggle-label" style="font-size: 0.84rem;">
+            <input type="checkbox" id="trash-select-page-checkbox" />
+            Select All on Page
+          </label>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button id="trash-restore-selected-btn" class="btn btn-primary btn-sm hidden" type="button">Restore Selected (0)</button>
+            <button id="trash-delete-selected-btn" class="btn btn-danger btn-sm hidden" type="button">Delete Forever (0)</button>
+          </div>
+        </div>
+
+        <div id="trash-list"></div>
+
+        <div class="pagination-bar">
+          <button id="trash-page-prev-btn" class="btn btn-secondary btn-sm" type="button">&larr; Prev 50</button>
+          <span id="trash-page-info">Page 1 of 1</span>
+          <button id="trash-page-next-btn" class="btn btn-secondary btn-sm" type="button">Next 50 &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 4: BACKUP & SYNC
+         ===================================================================== -->
+    <section id="view-backup" class="hidden">
+      <div class="card">
+        <div id="backup-reminder-banner" class="backup-banner">
+          Checking backup status...
+        </div>
+
+        <div style="margin-bottom: 18px;">
+          <h2 style="font-size: 1.1rem; margin-bottom: 6px;">1. Download Full Backup (.json)</h2>
+          <p style="font-size: 0.9rem; color: var(--muted); margin-bottom: 10px;">
+            Saves every question, category, explanatory note, &#9733; Important star, and &#8635; Extra Revision mark into a single portable file. Store a copy in Google Drive or email it to yourself.
+          </p>
+          <button id="export-btn" class="btn btn-primary" type="button">Download Backup (.json)</button>
+          <div id="export-status" class="status-msg"></div>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 16px 0;" />
+
+        <div style="margin-bottom: 18px;">
+          <h2 style="font-size: 1.1rem; margin-bottom: 6px;">2. Import Questions from .json File</h2>
+          <p style="font-size: 0.9rem; color: var(--muted); margin-bottom: 10px;">
+            Upload AI-converted MCQ batches or restore a saved backup. Identical duplicates (even with reordered options) are skipped automatically, while updated notes or answer keys are handled safely.
+          </p>
+          <div style="margin-bottom: 10px; max-width: 380px;">
+            <select id="import-mode">
+              <option value="merge">Merge (Add new &amp; update changed notes/answers)</option>
+              <option value="replace">Replace All (Overwrite entire database)</option>
+            </select>
+          </div>
+          <input type="file" id="import-file" accept=".json,application/json" />
+          <div id="import-status" class="status-msg"></div>
+          <div id="import-warning-box" class="import-warning-box hidden"></div>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 16px 0;" />
+
+        <div style="margin-bottom: 18px;">
+          <h2 style="font-size: 1.1rem; margin-bottom: 6px;">3. Import History (Practice or Delete by File Batch)</h2>
+          <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 8px;">
+            Practice a single uploaded <code>.json</code> file on its own or move an entire batch to Trash without affecting your other questions.
+          </p>
+          <div id="import-history-list"></div>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 16px 0;" />
+
+        <div>
+          <h2 style="font-size: 1.05rem; margin-bottom: 6px;">4. Study Progress Reset</h2>
+          <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 10px;">
+            Clear the "Attempted" and "Missed" status across all active questions to begin a fresh revision cycle. Your questions, &#9733; stars, and &#8635; revision marks remain intact.
+          </p>
+          <button id="reset-progress-btn" class="btn btn-outline btn-sm" type="button">Reset Attempted &amp; Missed Status on All Questions</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. INDEXEDDB HIGH-CAPACITY STORAGE ENGINE & PERSISTENCE LOCK
+       ========================================================================= */
+    const DB_NAME = "PersonalMCQStudyDB_v2";
+    const DB_VERSION = 1;
+    const STORE_NAME = "questions";
+
+    const META_CHANGES_KEY = "mcq_unsaved_changes_v2";
+    const META_LAST_BACKUP_KEY = "mcq_last_backup_date_v2";
+    const META_V1_MIGRATED_KEY = "mcq_v1_migrated_v2";
+    const META_STARTER_SEEDED_KEY = "mcq_starter_seeded_v2";
+    const V1_STORAGE_KEY = "personal_mcq_bank_v1";
+
+    let dbInstance = null;
+    let allQuestions = [];
+    let isStoragePersisted = null;
+
+    function safeGetStorage(key, fallback = null) {
+      try {
+        const val = localStorage.getItem(key);
+        return val !== null ? val : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        localStorage.setItem(key, String(value));
+      } catch (_) {
+        // Ignore storage quota or privacy-mode errors
+      }
+    }
+
+    function getActiveQuestions() {
+      return allQuestions.filter(q => !q.deleted);
+    }
+
+    function getTrashedQuestions() {
+      return allQuestions.filter(q => Boolean(q.deleted));
+    }
+
+    function cleanExplanationText(rawExplanation) {
+      if (typeof rawExplanation !== "string") return "No explanatory note provided.";
+      const trimmed = rawExplanation.trim();
+      if (!trimmed) return "No explanatory note provided.";
+
+      const cleaned = trimmed
+        // Only strip a clear key prefix such as "Answer is (b)", "Option: c)" or "answer is b because". Never cut into a word.
+        .replace(/^(?:the\s+)?(?:correct\s+)?(?:answer|option)\s*(?:is\b|:|-|–|—)\s*(?:\([a-d]\)|[a-d]\)|[a-d](?=\s+(?:because|since)\b))\s*[.,:\-–—]?\s*(?:(?:because|since|as)\b)?\s*/i, "")
+        .trim();
+
+      if (!cleaned || cleaned === trimmed) return trimmed;
+      return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+    }
+
+    function hasPositionDependentOption(options) {
+      if (!Array.isArray(options)) return false;
+      const patterns = [
+        // All the above, None of the options, Both of these, All of the given ...
+        /^(?:all|none|both|neither|any|either)\s+(?:of\s+)?(?:the\s+)?(?:above|these|those|them|given|options?|choices)(?![a-z])/i,
+        // All are correct, None is true ...
+        /^(?:all|none|both|neither)\s+(?:of\s+(?:these|them)\s+)?(?:are|is)\s+(?:correct|true|false|incorrect|wrong)/i,
+        // Both A and B, Both A & B, (a) and (c), A and B both, Only D
+        /^(?:both\s+|neither\s+|either\s+|only\s+)?\(?[a-d]\)?\s*(?:,|&|and\b|nor\b|or\b)\s*\(?[a-d]\)?(?:\s+(?:only|both))?\.?$/i,
+        /^(?:both|neither|either)\s+\(?[a-d]\)?\s*(?:,|&|and\b|nor\b|or\b)\s*\(?[a-d]\)?(?![a-z])/i,
+        /^only\s+\(?[a-d]\)?\.?$/i,
+        // Hindi
+        /(?:उपरोक्त|उपर्युक्त|इनमें से कोई)/
+      ];
+      return options.some(opt => {
+        const text = String(opt || "").trim();
+        return patterns.some(p => p.test(text));
+      });
+    }
+
+    // Questions whose text refers to option positions must keep their original order
+    function needsFixedOrder(q) {
+      const named = /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice)\s*(?:is\s+|:\s*)?(?:\([a-dA-D]\)|[B-D]\b|A(?=\s+is\b|[.,)]|$))/;
+      const exp = q.explanation || "";
+      return hasPositionDependentOption(q.options) ||
+        named.test(q.question || "") ||
+        named.test(exp) ||
+        /(?:^|[^\w)])\([a-dA-D]\)/.test(exp) ||
+        /\b(?:[Oo]ption|[Cc]hoice)\s*(?:[Nn]o\.?\s*|[Nn]umber\s*|#\s*)?[1-4]\b/.test(exp) ||
+        /\b(?:first|second|third|fourth|last)\s+(?:option|choice|answer)\b/i.test(exp) ||
+        /\b[A-D]\s+is\s+(?:the\s+)?(?:correct|right|wrong|incorrect)\b/.test(exp);
+    }
+
+    function parseCorrectIndex(rawCorrect, options = []) {
+      if (typeof rawCorrect === "number" && Number.isInteger(rawCorrect) && rawCorrect >= 0 && rawCorrect <= 3) {
+        return rawCorrect;
+      }
+      if (typeof rawCorrect === "string") {
+        const trimmed = rawCorrect.trim();
+        if (!trimmed) return NaN;
+
+        // Does the text name one of the options?
+        const target = normalizeQuestionText(trimmed);
+        const stripped = normalizeQuestionText(trimmed.replace(/^\(?[A-Da-d]\)[.):\-]?\s+|^[A-Da-d][.):\-]\s+/, ""));
+        const matches = (Array.isArray(options) ? options : [])
+          .map(normalizeQuestionText)
+          .map((opt, idx) => (opt === target || opt === stripped ? idx : -1))
+          .filter(idx => idx !== -1);
+        const textIdx = matches.length === 1 ? matches[0] : null;
+
+        // Does it also look like a letter or number key?
+        const m = trimmed.toUpperCase().match(/^(?:(?:CORRECT\s*)?(?:ANSWER|ANS|OPTION)\s*[:\-–—.]?\s*)?\(?([A-D0-4])\)?[.):\-–—]?$/);
+        let keyIdx = null;
+        if (m) keyIdx = /[A-D]/.test(m[1]) ? "ABCD".indexOf(m[1]) : Number(m[1]);
+
+        if (textIdx !== null) {
+          return (keyIdx === null || keyIdx === textIdx) ? textIdx : NaN; // two readings disagree
+        }
+        if (keyIdx === null) return NaN;
+        // "1", "2", "3" in quotes could be counted from 0 or from 1, so only letters and "0" are safe
+        if (/[1-4]/.test(m[1])) return NaN;
+        return keyIdx;
+      }
+      return NaN;
+    }
+
+    function validateAndSanitizeQuestion(item, fallbackIdx = 0, sanitizeNewExplanation = false) {
+      if (!item || typeof item !== "object") {
+        return { record: null, error: "Item is not a valid JSON object" };
+      }
+
+      const questionText = typeof item.question === "string" ? item.question.trim() : "";
+      if (!questionText) {
+        return { record: null, error: "Missing or empty 'question' text" };
+      }
+
+      if (!Array.isArray(item.options) || item.options.length !== 4) {
+        const foundCount = Array.isArray(item.options) ? item.options.length : 0;
+        return { record: null, error: `Expected 4 options, found ${foundCount}` };
+      }
+
+      const cleanOptions = item.options.map(o => (o == null ? "" : String(o).trim()));
+      if (cleanOptions.some(o => o === "")) {
+        return { record: null, error: "One or more options are blank" };
+      }
+
+      const uniqueOptionSet = new Set(cleanOptions.map(normalizeQuestionText));
+      if (uniqueOptionSet.size !== 4) {
+        return { record: null, error: "Duplicate options detected (all 4 options must be distinct)" };
+      }
+
+      const correctIdx = parseCorrectIndex(item.correct, cleanOptions);
+      if (!Number.isInteger(correctIdx) || correctIdx < 0 || correctIdx > 3) {
+        return { record: null, error: `Invalid 'correct' answer key (${JSON.stringify(item.correct)}). Write 'correct' as a number 0, 1, 2 or 3 without quotes` };
+      }
+
+      const rawExp = typeof item.explanation === "string" ? item.explanation.trim() : "";
+      const finalExplanation = sanitizeNewExplanation
+        ? cleanExplanationText(rawExp)
+        : (rawExp || "No explanatory note provided.");
+
+      return {
+        record: {
+          id: (typeof item.id === "string" && item.id.trim())
+            ? item.id.trim()
+            : ("rec_" + Date.now() + "_" + fallbackIdx + "_" + Math.random().toString(36).slice(2, 6)),
+          subject: (typeof item.subject === "string" && item.subject.trim())
+            ? item.subject.trim()
+            : ((typeof item.topic === "string" && item.topic.trim()) ? item.topic.trim() : "General"),
+          subtopic: (typeof item.subtopic === "string") ? item.subtopic.trim() : "",
+          region: (typeof item.region === "string" && item.region.trim()) ? item.region.trim() : "National / General",
+          question: questionText,
+          options: cleanOptions,
+          correct: correctIdx,
+          explanation: finalExplanation,
+          starred: Boolean(item.starred),
+          revision: Boolean(item.revision),
+          attempted: Boolean(item.attempted),
+          lastWrong: Boolean(item.lastWrong),
+          deleted: Boolean(item.deleted),
+          deletedAt: item.deleted ? (item.deletedAt || new Date().toISOString()) : null,
+          sourceFile: (typeof item.sourceFile === "string" && item.sourceFile.trim())
+            ? item.sourceFile.trim()
+            : "Manual Entry",
+          importedAt: (typeof item.importedAt === "string" && item.importedAt.trim())
+            ? item.importedAt.trim()
+            : new Date().toISOString()
+        },
+        error: null
+      };
+    }
+
+    function sanitizeQuestionRecord(item, fallbackIdx = 0) {
+      return validateAndSanitizeQuestion(item, fallbackIdx, false).record;
+    }
+
+    async function requestPersistentStorage() {
+      if (navigator.storage && navigator.storage.persist) {
+        try {
+          isStoragePersisted = await navigator.storage.persist();
+        } catch (err) {
+          isStoragePersisted = false;
+        }
+      } else {
+        isStoragePersisted = false;
+      }
+    }
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          reject(new Error("IndexedDB is not supported or is blocked in this browser window."));
+          return;
+        }
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "id" });
+          }
+        };
+        request.onblocked = () => {
+          reject(new Error("Database is open in another tab. Close other tabs of this study app and reload."));
+        };
+        request.onsuccess = (e) => {
+          dbInstance = e.target.result;
+          dbInstance.onversionchange = () => {
+            dbInstance.close();
+            alert("Database updated in another tab. Please reload this page.");
+          };
+          resolve(dbInstance);
+        };
+        request.onerror = (e) => reject(e.target.error || new Error("Failed to open IndexedDB."));
+      });
+    }
+
+    // If another tab saves something, this tab's copy is old and must not write over it
+    let staleTab = false;
+    const syncChannel = ("BroadcastChannel" in window) ? new BroadcastChannel("mcq_db_sync") : null;
+    if (syncChannel) {
+      syncChannel.onmessage = () => {
+        staleTab = true;
+        const banner = document.getElementById("fatal-error-banner");
+        banner.textContent = "Data was changed in another tab. Reload this page before doing anything here.";
+        banner.classList.remove("hidden");
+      };
+    }
+    function assertFreshTab() {
+      if (!staleTab) return;
+      alert("This tab is out of date because another tab saved changes. Reload the page; this action was not saved.");
+      throw new Error("Stale tab");
+    }
+    function announceWrite() {
+      if (syncChannel) syncChannel.postMessage("changed");
+    }
+
+    function dbGetAll() {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, "readonly");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(item) {
+      assertFreshTab();
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error("Database write failed."));
+          tx.onabort = () => reject(tx.error || new Error("Transaction aborted."));
+        });
+        announceWrite();
+      } catch (err) {
+        console.error("Database save error:", err);
+        alert("Error: Your browser failed to save the last change to disk. Please download a .json backup immediately.");
+        throw err;
+      }
+    }
+
+    async function dbPutMany(items) {
+      if (!items || items.length === 0) return;
+      assertFreshTab();
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+          const store = tx.objectStore(STORE_NAME);
+          items.forEach(item => store.put(item));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error("Database batch write failed."));
+          tx.onabort = () => reject(tx.error || new Error("Transaction aborted."));
+        });
+        announceWrite();
+      } catch (err) {
+        console.error("Database batch save error:", err);
+        alert("Error: Your browser failed to save batch changes to disk. Please download a .json backup immediately.");
+        throw err;
+      }
+    }
+
+    async function dbDeleteMany(ids) {
+      if (!ids || ids.length === 0) return;
+      assertFreshTab();
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+          const store = tx.objectStore(STORE_NAME);
+          ids.forEach(id => store.delete(id));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error("Database delete failed."));
+          tx.onabort = () => reject(tx.error || new Error("Transaction aborted."));
+        });
+        announceWrite();
+      } catch (err) {
+        console.error("Database delete error:", err);
+        alert("Error: Your browser failed to remove items from disk.");
+        throw err;
+      }
+    }
+
+    async function dbReplaceAll(items) {
+      assertFreshTab();
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+          const store = tx.objectStore(STORE_NAME);
+          store.clear();
+          items.forEach(item => store.put(item));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error("Database replacement failed."));
+          tx.onabort = () => reject(tx.error || new Error("Transaction aborted."));
+        });
+        announceWrite();
+      } catch (err) {
+        console.error("Database replace error:", err);
+        alert("Error: Database replacement failed. Your previous data was preserved.");
+        throw err;
+      }
+    }
+
+    /* =========================================================================
+       2. DEFAULT STARTER QUESTIONS & AUTOMATIC V1 MIGRATION
+       ========================================================================= */
+    const STARTER_QUESTIONS = [
+      {
+        id: "starter_1",
+        subject: "Indian Polity",
+        subtopic: "Fundamental Rights",
+        region: "National / General",
+        question: "Which article of the Indian Constitution abolishes untouchability and forbids its practice in any form?",
+        options: ["Article 15", "Article 17", "Article 18", "Article 21"],
+        correct: 1,
+        explanation: "Article 17 abolishes untouchability and makes the enforcement of any disability arising out of untouchability a punishable offense.",
+        starred: false,
+        revision: false,
+        attempted: false,
+        lastWrong: false,
+        deleted: false,
+        deletedAt: null,
+        sourceFile: "Starter Sample",
+        importedAt: new Date().toISOString()
+      },
+      {
+        id: "starter_2",
+        subject: "Geography",
+        subtopic: "Physical Geography",
+        region: "Meghalaya",
+        question: "Which hill range in Meghalaya receives the highest average annual rainfall in the world?",
+        options: ["Garo Hills", "Khasi Hills", "Jaintia Hills", "Mikir Hills"],
+        correct: 1,
+        explanation: "Mawsynram and Cherrapunji (Sohra), located on the southern slopes of the East Khasi Hills in Meghalaya, receive the highest average annual rainfall globally due to orographic lift of the Bay of Bengal monsoon branch.",
+        starred: true,
+        revision: false,
+        attempted: false,
+        lastWrong: false,
+        deleted: false,
+        deletedAt: null,
+        sourceFile: "Starter Sample",
+        importedAt: new Date().toISOString()
+      }
+    ];
+
+    async function initializeData() {
+      await openDatabase();
+      let stored = await dbGetAll();
+
+      const alreadyMigrated = safeGetStorage(META_V1_MIGRATED_KEY);
+      const v1Raw = safeGetStorage(V1_STORAGE_KEY);
+
+      if (!alreadyMigrated && v1Raw) {
+        let v1Items = null;
+        try {
+          v1Items = JSON.parse(v1Raw);
+        } catch (parseErr) {
+          console.error("Invalid v1 data skipped:", parseErr);
+          safeSetStorage(META_V1_MIGRATED_KEY, "true");
+        }
+
+        if (Array.isArray(v1Items) && v1Items.length > 0) {
+          const migrated = v1Items
+            .map((q, idx) => sanitizeQuestionRecord({ ...q, sourceFile: "Migrated from Previous Version" }, idx))
+            .filter(Boolean);
+          if (migrated.length > 0) {
+            await dbPutMany(migrated);
+            stored = await dbGetAll();
+            recordDataChange(migrated.length);
+          }
+          safeSetStorage(META_V1_MIGRATED_KEY, "true");
+        } else if (v1Items !== null) {
+          safeSetStorage(META_V1_MIGRATED_KEY, "true");
+        }
+      }
+
+      const starterSeeded = safeGetStorage(META_STARTER_SEEDED_KEY);
+      if (stored.length === 0 && !starterSeeded) {
+        await dbPutMany(STARTER_QUESTIONS);
+        stored = await dbGetAll();
+      }
+      if (!starterSeeded) {
+        safeSetStorage(META_STARTER_SEEDED_KEY, "true");
+      }
+
+      allQuestions = stored
+        .map((item, idx) => sanitizeQuestionRecord(item, idx))
+        .filter(Boolean)
+        .sort((a, b) => (b.importedAt || "").localeCompare(a.importedAt || "") ||
+          a.id.localeCompare(b.id, undefined, { numeric: true }));
+    }
+
+    /* =========================================================================
+       3. BACKUP REMINDER, AUTOMATIC PRE-DELETE SNAPSHOT & HELPERS
+       ========================================================================= */
+    function getLocalDateTimeParts() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const datePart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const timePart = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+      return { datePart, timePart };
+    }
+
+    function triggerJsonDownload(dataArray, filenamePrefix, includeTime = true) {
+      const dataStr = JSON.stringify(dataArray, null, 2);
+      const blob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const { datePart, timePart } = getLocalDateTimeParts();
+      const filename = includeTime
+        ? `${filenamePrefix}_${datePart}_${timePart}.json`
+        : `${filenamePrefix}_${datePart}.json`;
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return filename;
+    }
+
+    function autoSafetyBackupIfLarge(affectedCount, reasonTag = "auto_safety_backup") {
+      if (affectedCount >= 10 && allQuestions.length > 0) {
+        triggerJsonDownload(allQuestions, `mcq_${reasonTag}`, true);
+      }
+    }
+
+    function recordDataChange(count = 1) {
+      const current = Number(safeGetStorage(META_CHANGES_KEY, 0));
+      safeSetStorage(META_CHANGES_KEY, current + count);
+      updateBackupBanner();
+    }
+
+    function resetBackupCounter() {
+      safeSetStorage(META_CHANGES_KEY, 0);
+      safeSetStorage(META_LAST_BACKUP_KEY, `${new Date().toLocaleString()} (verify in Downloads)`);
+      updateBackupBanner();
+    }
+
+    function updateBackupBanner() {
+      const banner = document.getElementById("backup-reminder-banner");
+      const changes = Number(safeGetStorage(META_CHANGES_KEY, 0));
+      const lastDate = safeGetStorage(META_LAST_BACKUP_KEY, "Never downloaded yet");
+      const activeCount = getActiveQuestions().length;
+      const trashedCount = getTrashedQuestions().length;
+      const trashNote = trashedCount > 0 ? ` (${trashedCount} in Trash)` : "";
+      const lockText = isStoragePersisted
+        ? "Active (Browser storage lock granted)"
+        : "Standard browser mode (Keep .json backups in Drive)";
+
+      if (changes >= 25) {
+        banner.className = "backup-banner warn";
+        banner.innerHTML = `<strong>Backup Recommended:</strong> You have made <strong>${changes}</strong> changes since your last backup (Last export: ${escapeHTML(lastDate)}). Download a <code>.json</code> backup below to keep your ${activeCount} active questions${trashNote} safe.<br><strong>Storage Lock:</strong> ${escapeHTML(lockText)}`;
+      } else {
+        banner.className = "backup-banner";
+        banner.innerHTML = `<strong>Database Status:</strong> ${activeCount} active questions stored${trashNote} &bull; Unbacked-up changes: <strong>${changes}</strong> &bull; Last backup: ${escapeHTML(lastDate)}<br><strong>Storage Lock:</strong> ${escapeHTML(lockText)}`;
+      }
+    }
+
+    function escapeHTML(str) {
+      const div = document.createElement("div");
+      div.textContent = str == null ? "" : String(str);
+      return div.innerHTML.replace(/"/g, "&quot;");
+    }
+
+    function normalizeQuestionText(str) {
+      return String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function getQuestionFingerprint(q) {
+      const stem = normalizeQuestionText(q.question);
+      const sortedOpts = Array.isArray(q.options)
+        ? q.options.map(normalizeQuestionText).sort().join("||")
+        : "";
+      return `${stem}::${sortedOpts}`;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /* =========================================================================
+       4. NAVIGATION & GLOBAL COUNTS
+       ========================================================================= */
+    const tabs = {
+      quiz: { btn: document.getElementById("tab-quiz"), view: document.getElementById("view-quiz") },
+      manage: { btn: document.getElementById("tab-manage"), view: document.getElementById("view-manage") },
+      trash: { btn: document.getElementById("tab-trash"), view: document.getElementById("view-trash") },
+      backup: { btn: document.getElementById("tab-backup"), view: document.getElementById("view-backup") }
+    };
+
+    function switchTab(name) {
+      Object.keys(tabs).forEach(k => {
+        tabs[k].btn.classList.toggle("active", k === name);
+        tabs[k].view.classList.toggle("hidden", k !== name);
+      });
+      if (name === "quiz") {
+        if (sessionItems.length > 0 && !document.getElementById("quiz-active-area").classList.contains("hidden")) {
+          renderQuestion();
+        }
+      } else if (name === "manage") {
+        clearManageSelection();
+        populateDatalists();
+        populateRenameDropdown();
+        renderManageList();
+      } else if (name === "trash") {
+        clearTrashSelection();
+        renderTrashList();
+      } else if (name === "backup") {
+        updateBackupBanner();
+        renderImportHistory();
+      }
+    }
+
+    tabs.quiz.btn.addEventListener("click", () => switchTab("quiz"));
+    tabs.manage.btn.addEventListener("click", () => switchTab("manage"));
+    tabs.trash.btn.addEventListener("click", () => switchTab("trash"));
+    tabs.backup.btn.addEventListener("click", () => switchTab("backup"));
+
+    function updateGlobalCounters() {
+      const active = getActiveQuestions();
+      const trashed = getTrashedQuestions();
+      document.getElementById("nav-count").textContent = active.length;
+      document.getElementById("trash-nav-count").textContent = trashed.length;
+      document.getElementById("starred-count").textContent = active.filter(q => q.starred).length;
+      document.getElementById("revision-count").textContent = active.filter(q => q.revision).length;
+      document.getElementById("unattempted-count").textContent = active.filter(q => !q.attempted).length;
+      document.getElementById("missed-count").textContent = active.filter(q => q.lastWrong).length;
+    }
+
+    /* =========================================================================
+       5. MULTI-SELECT HIERARCHICAL FILTER (SUBJECT + SUBTOPIC + REGION + FILES)
+       ========================================================================= */
+    let selectedTopicKeys = new Set();
+    let selectedRegions = new Set();
+    let selectedFiles = new Set();
+
+    function pruneStaleFilters() {
+      const validTopicKeys = new Set();
+      const validRegions = new Set();
+      const validFiles = new Set();
+
+      getActiveQuestions().forEach(q => {
+        validTopicKeys.add(`${q.subject || "General"}||${q.subtopic || ""}`);
+        validRegions.add(q.region || "National / General");
+        validFiles.add(q.sourceFile || "Manual Entry");
+      });
+
+      selectedTopicKeys.forEach(k => {
+        if (!validTopicKeys.has(k)) selectedTopicKeys.delete(k);
+      });
+      selectedRegions.forEach(r => {
+        if (!validRegions.has(r)) selectedRegions.delete(r);
+      });
+      selectedFiles.forEach(f => {
+        if (!validFiles.has(f)) selectedFiles.delete(f);
+      });
+
+      updateFilterButtonLabel();
+    }
+
+    function buildFilterDrawer() {
+      const filterGrid = document.getElementById("filter-grid");
+      const prevScroll = filterGrid ? filterGrid.scrollTop : 0;
+      const activeQuestions = getActiveQuestions();
+
+      const searchQuery = document.getElementById("filter-search").value.trim().toLowerCase();
+      const subjectsTree = document.getElementById("filter-subjects-tree");
+      const regionsList = document.getElementById("filter-regions-list");
+      const filesList = document.getElementById("filter-files-list");
+
+      const subjectMap = new Map();
+      activeQuestions.forEach(q => {
+        const subj = q.subject || "General";
+        const sub = q.subtopic || "";
+        if (!subjectMap.has(subj)) subjectMap.set(subj, new Map());
+        const subMap = subjectMap.get(subj);
+        subMap.set(sub, (subMap.get(sub) || 0) + 1);
+      });
+
+      subjectsTree.innerHTML = "";
+      Array.from(subjectMap.keys()).sort().forEach(subj => {
+        const subMap = subjectMap.get(subj);
+        const subEntries = Array.from(subMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        const totalSubjCount = subEntries.reduce((acc, [, c]) => acc + c, 0);
+
+        const matchesSearch = !searchQuery ||
+          subj.toLowerCase().includes(searchQuery) ||
+          subEntries.some(([sub]) => sub.toLowerCase().includes(searchQuery));
+        if (!matchesSearch) return;
+
+        const block = document.createElement("div");
+        block.className = "filter-group-block";
+
+        const allKeysForSubject = subEntries.map(([sub]) => `${subj}||${sub}`);
+        const allChecked = allKeysForSubject.every(k => selectedTopicKeys.has(k));
+
+        const parentLabel = document.createElement("label");
+        parentLabel.className = "filter-check-row";
+        parentLabel.style.fontWeight = "600";
+        parentLabel.innerHTML = `<input type="checkbox" ${allChecked ? "checked" : ""} /> <span>${escapeHTML(subj)} (${totalSubjCount})</span>`;
+
+        parentLabel.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) {
+            allKeysForSubject.forEach(k => selectedTopicKeys.add(k));
+          } else {
+            allKeysForSubject.forEach(k => selectedTopicKeys.delete(k));
+          }
+          buildFilterDrawer();
+          updateFilterButtonLabel();
+          startQuiz();
+        });
+        block.appendChild(parentLabel);
+
+        const namedSubs = subEntries.filter(([sub]) => sub !== "");
+        if (namedSubs.length > 0) {
+          subEntries.forEach(([sub, count]) => {
+            const key = `${subj}||${sub}`;
+            const labelText = sub === "" ? "(General / No Subtopic)" : sub;
+            const subLabel = document.createElement("label");
+            subLabel.className = "filter-check-row sub-row";
+            subLabel.innerHTML = `<input type="checkbox" ${selectedTopicKeys.has(key) ? "checked" : ""} /> <span>${escapeHTML(labelText)} (${count})</span>`;
+            subLabel.querySelector("input").addEventListener("change", (e) => {
+              if (e.target.checked) selectedTopicKeys.add(key);
+              else selectedTopicKeys.delete(key);
+              buildFilterDrawer();
+              updateFilterButtonLabel();
+              startQuiz();
+            });
+            block.appendChild(subLabel);
+          });
+        }
+
+        subjectsTree.appendChild(block);
+      });
+
+      const regionCounts = new Map();
+      activeQuestions.forEach(q => {
+        const reg = q.region || "National / General";
+        regionCounts.set(reg, (regionCounts.get(reg) || 0) + 1);
+      });
+
+      regionsList.innerHTML = "";
+      Array.from(regionCounts.keys()).sort().forEach(reg => {
+        if (searchQuery && !reg.toLowerCase().includes(searchQuery)) return;
+        const count = regionCounts.get(reg);
+        const label = document.createElement("label");
+        label.className = "filter-check-row";
+        label.innerHTML = `<input type="checkbox" ${selectedRegions.has(reg) ? "checked" : ""} /> <span>${escapeHTML(reg)} (${count})</span>`;
+        label.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) selectedRegions.add(reg);
+          else selectedRegions.delete(reg);
+          updateFilterButtonLabel();
+          startQuiz();
+        });
+        regionsList.appendChild(label);
+      });
+
+      const fileCounts = new Map();
+      activeQuestions.forEach(q => {
+        const file = q.sourceFile || "Manual Entry";
+        fileCounts.set(file, (fileCounts.get(file) || 0) + 1);
+      });
+
+      filesList.innerHTML = "";
+      Array.from(fileCounts.keys()).sort().forEach(file => {
+        if (searchQuery && !file.toLowerCase().includes(searchQuery)) return;
+        const count = fileCounts.get(file);
+        const label = document.createElement("label");
+        label.className = "filter-check-row";
+        label.innerHTML = `<input type="checkbox" ${selectedFiles.has(file) ? "checked" : ""} /> <span>${escapeHTML(file)} (${count})</span>`;
+        label.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) selectedFiles.add(file);
+          else selectedFiles.delete(file);
+          updateFilterButtonLabel();
+          startQuiz();
+        });
+        filesList.appendChild(label);
+      });
+
+      if (filterGrid) filterGrid.scrollTop = prevScroll;
+    }
+
+    function updateFilterButtonLabel() {
+      const btn = document.getElementById("toggle-filter-btn");
+      const totalActive = selectedTopicKeys.size + selectedRegions.size + selectedFiles.size;
+      const isOpen = !document.getElementById("filter-drawer").classList.contains("hidden");
+      const arrow = isOpen ? "\u25B4" : "\u25BE";
+      btn.textContent = totalActive === 0
+        ? `Filter Topics, Region & Files (All) ${arrow}`
+        : `Filters Active (${totalActive}) ${arrow}`;
+    }
+
+    document.getElementById("toggle-filter-btn").addEventListener("click", () => {
+      const drawer = document.getElementById("filter-drawer");
+      drawer.classList.toggle("hidden");
+      if (!drawer.classList.contains("hidden")) buildFilterDrawer();
+      updateFilterButtonLabel();
+    });
+
+    document.getElementById("apply-filters-btn").addEventListener("click", () => {
+      document.getElementById("filter-drawer").classList.add("hidden");
+      updateFilterButtonLabel();
+    });
+
+    document.getElementById("clear-filters-btn").addEventListener("click", () => {
+      selectedTopicKeys.clear();
+      selectedRegions.clear();
+      selectedFiles.clear();
+      document.getElementById("filter-search").value = "";
+      buildFilterDrawer();
+      updateFilterButtonLabel();
+      startQuiz();
+    });
+
+    document.getElementById("filter-search").addEventListener("input", buildFilterDrawer);
+
+    /* =========================================================================
+       6. QUIZ ENGINE (THINK BEFORE YOU SEE, SHUFFLE, BOOKMARKS, SHORTCUTS)
+       ========================================================================= */
+    let sessionItems = [];
+    let currentIndex = 0;
+
+    function getFilteredPool() {
+      const onlyStarred = document.getElementById("filter-starred").checked;
+      const onlyRevision = document.getElementById("filter-revision").checked;
+      const onlyUnattempted = document.getElementById("filter-unattempted").checked;
+      const onlyMissed = document.getElementById("filter-missed").checked;
+
+      return getActiveQuestions().filter(q => {
+        if (onlyStarred && !q.starred) return false;
+        if (onlyRevision && !q.revision) return false;
+        if (onlyUnattempted && q.attempted) return false;
+        if (onlyMissed && !q.lastWrong) return false;
+
+        if (selectedTopicKeys.size > 0) {
+          const key = `${q.subject || "General"}||${q.subtopic || ""}`;
+          if (!selectedTopicKeys.has(key)) return false;
+        }
+
+        if (selectedRegions.size > 0) {
+          const reg = q.region || "National / General";
+          if (!selectedRegions.has(reg)) return false;
+        }
+
+        if (selectedFiles.size > 0) {
+          const file = q.sourceFile || "Manual Entry";
+          if (!selectedFiles.has(file)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function answerKeyOf(q) {
+      return JSON.stringify([q.question, q.options, q.correct, q.explanation]);
+    }
+
+    function buildDisplayOptions(q) {
+      const pairs = q.options.map((text, origIdx) => ({ text, origIdx }));
+      const shuffle = document.getElementById("shuffle-opts").checked && !needsFixedOrder(q);
+      return shuffle ? shuffleArray(pairs) : pairs;
+    }
+
+    function syncQuizWithDatabase() {
+      if (sessionItems.length === 0) {
+        if (getFilteredPool().length > 0) {
+          startQuiz();
+        }
+        return;
+      }
+
+      currentIndex -= sessionItems.slice(0, currentIndex).filter(i => i.questionObj.deleted).length;
+      sessionItems = sessionItems
+        .filter(item => !item.questionObj.deleted)
+        .map(item => {
+          const answerKey = answerKeyOf(item.questionObj);
+          if (answerKey === item.answerKey) return item;
+          return {
+            ...item,
+            answerKey,
+            chosenDisplayIdx: undefined,
+            displayOptions: buildDisplayOptions(item.questionObj)
+          };
+        });
+
+      if (sessionItems.length === 0) {
+        startQuiz();
+        return;
+      }
+
+      if (currentIndex >= sessionItems.length) {
+        currentIndex = sessionItems.length - 1;
+      }
+
+      if (!document.getElementById("quiz-active-area").classList.contains("hidden")) {
+        renderQuestion();
+      }
+    }
+
+    function startQuiz(customQuestionObjects = null) {
+      const shouldShuffleQs = document.getElementById("shuffle-qs").checked;
+      const lengthVal = document.getElementById("session-length").value;
+
+      let pool = customQuestionObjects
+        ? customQuestionObjects.filter(q => !q.deleted)
+        : getFilteredPool();
+
+      if (shouldShuffleQs) {
+        pool = shuffleArray(pool);
+      }
+
+      if (!customQuestionObjects && lengthVal !== "ALL") {
+        const limit = Number(lengthVal);
+        pool = pool.slice(0, limit);
+      }
+
+      sessionItems = pool.map(q => {
+        return {
+          questionObj: q,
+          answerKey: answerKeyOf(q),
+          displayOptions: buildDisplayOptions(q),
+          chosenDisplayIdx: undefined,
+          optionsRevealed: false
+        };
+      });
+
+      currentIndex = 0;
+      document.getElementById("quiz-summary-area").classList.add("hidden");
+
+      if (sessionItems.length === 0) {
+        document.getElementById("quiz-active-area").classList.add("hidden");
+        document.getElementById("quiz-empty-area").classList.remove("hidden");
+      } else {
+        document.getElementById("quiz-empty-area").classList.add("hidden");
+        document.getElementById("quiz-active-area").classList.remove("hidden");
+        renderQuestion();
+      }
+    }
+
+    function calculateSessionScore() {
+      let correct = 0;
+      let answered = 0;
+      sessionItems.forEach(item => {
+        if (item.chosenDisplayIdx !== undefined) {
+          answered++;
+          const pickedOrigIdx = item.displayOptions[item.chosenDisplayIdx].origIdx;
+          if (pickedOrigIdx === item.questionObj.correct) correct++;
+        }
+      });
+      return { correct, answered };
+    }
+
+    function revealOptions() {
+      const item = sessionItems[currentIndex];
+      if (!item) return;
+      item.optionsRevealed = true;
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const item = sessionItems[currentIndex];
+      const q = item.questionObj;
+      const isAnswered = item.chosenDisplayIdx !== undefined;
+      const thinkMode = document.getElementById("think-mode").checked;
+      const showOptions = !thinkMode || item.optionsRevealed || isAnswered;
+      const { correct, answered } = calculateSessionScore();
+
+      document.getElementById("progress-text").textContent = `Question ${currentIndex + 1} of ${sessionItems.length}`;
+      document.getElementById("score-text").textContent = `Score: ${correct} / ${answered}`;
+
+      const badgesEl = document.getElementById("question-badges");
+      badgesEl.innerHTML = `<span class="badge badge-subject">${escapeHTML(q.subject || "General")}</span>`;
+      if (q.subtopic) {
+        badgesEl.innerHTML += `<span class="badge badge-subtopic">${escapeHTML(q.subtopic)}</span>`;
+      }
+      if (q.region) {
+        badgesEl.innerHTML += `<span class="badge badge-region">${escapeHTML(q.region)}</span>`;
+      }
+
+      const starBtn = document.getElementById("star-toggle-btn");
+      starBtn.classList.toggle("starred", Boolean(q.starred));
+      starBtn.innerHTML = q.starred ? "&#9733; Important" : "&#9734; Mark Important";
+
+      const revBtn = document.getElementById("rev-toggle-btn");
+      revBtn.classList.toggle("revised", Boolean(q.revision));
+      revBtn.innerHTML = q.revision ? "&#8635; Extra Revision" : "&#8635; Mark Revision";
+
+      document.getElementById("question-text").textContent = q.question;
+
+      const recallBox = document.getElementById("recall-box");
+      const optionsContainer = document.getElementById("options-container");
+      const expBox = document.getElementById("explanation-box");
+
+      if (!showOptions) {
+        recallBox.classList.remove("hidden");
+        optionsContainer.classList.add("hidden");
+        optionsContainer.innerHTML = "";
+        expBox.classList.add("hidden");
+      } else {
+        recallBox.classList.add("hidden");
+        optionsContainer.classList.remove("hidden");
+        optionsContainer.innerHTML = "";
+        const letters = ["A", "B", "C", "D"];
+
+        item.displayOptions.forEach((optPair, dispIdx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "option-btn";
+
+          if (isAnswered) {
+            btn.classList.add("locked");
+            if (optPair.origIdx === q.correct) {
+              btn.classList.add("correct");
+            } else if (dispIdx === item.chosenDisplayIdx) {
+              btn.classList.add("wrong");
+            }
+          }
+
+          btn.innerHTML = `<span class="option-letter">${letters[dispIdx]}.</span><span>${escapeHTML(optPair.text)}</span>`;
+          btn.addEventListener("click", (e) => {
+            e.currentTarget.blur();
+            selectOption(dispIdx);
+          });
+          optionsContainer.appendChild(btn);
+        });
+
+        if (isAnswered) {
+          document.getElementById("explanation-text").textContent = q.explanation;
+          expBox.classList.remove("hidden");
+        } else {
+          expBox.classList.add("hidden");
+        }
+      }
+
+      document.getElementById("prev-btn").disabled = currentIndex === 0;
+      const nextBtn = document.getElementById("next-btn");
+      nextBtn.textContent = currentIndex === sessionItems.length - 1 ? "Finish Session" : "Next \u2192";
+    }
+
+    // Saves one at a time, so fast key presses cannot overwrite each other
+    let flagQueue = Promise.resolve();
+    function saveFlags(q, getChanges) {
+      const run = flagQueue.then(async () => {
+        const changes = getChanges(q);
+        if (!changes) return false;
+        await dbPut({ ...q, ...changes });
+        Object.assign(q, changes);
+        return true;
+      });
+      flagQueue = run.catch(() => {});
+      return run;
+    }
+
+    async function selectOption(dispIdx) {
+      const item = sessionItems[currentIndex];
+      if (!item || item.chosenDisplayIdx !== undefined) return;
+
+      const thinkMode = document.getElementById("think-mode").checked;
+      if (thinkMode && !item.optionsRevealed) return;
+
+      item.optionsRevealed = true;
+      item.chosenDisplayIdx = dispIdx;
+      const q = item.questionObj;
+      const pickedOrigIdx = item.displayOptions[dispIdx].origIdx;
+      const nextLastWrong = pickedOrigIdx !== q.correct;
+
+      renderQuestion();
+
+      try {
+        const saved = await saveFlags(q, cur =>
+          (!cur.attempted || Boolean(cur.lastWrong) !== nextLastWrong)
+            ? { attempted: true, lastWrong: nextLastWrong }
+            : null);
+        if (saved) updateGlobalCounters();
+      } catch (_) {
+        // Leave previous status flags intact if disk write fails
+      }
+    }
+
+    async function toggleCurrentStar() {
+      const item = sessionItems[currentIndex];
+      if (!item) return;
+      const q = item.questionObj;
+
+      try {
+        await saveFlags(q, cur => ({ starred: !cur.starred }));
+        recordDataChange(1);
+        updateGlobalCounters();
+        renderQuestion();
+      } catch (_) {
+        // Keep previous star state on disk failure
+      }
+    }
+
+    async function toggleCurrentRevision() {
+      const item = sessionItems[currentIndex];
+      if (!item) return;
+      const q = item.questionObj;
+
+      try {
+        await saveFlags(q, cur => ({ revision: !cur.revision }));
+        recordDataChange(1);
+        updateGlobalCounters();
+        renderQuestion();
+      } catch (_) {
+        // Keep previous revision state on disk failure
+      }
+    }
+
+    function showSummary() {
+      document.getElementById("quiz-active-area").classList.add("hidden");
+      const summaryArea = document.getElementById("quiz-summary-area");
+      summaryArea.classList.remove("hidden");
+
+      const { correct } = calculateSessionScore();
+      const total = sessionItems.length;
+      const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+      document.getElementById("summary-score").textContent = `${correct} / ${total} (${pct}%)`;
+
+      const wrongObjs = sessionItems
+        .filter(item => item.chosenDisplayIdx === undefined || item.displayOptions[item.chosenDisplayIdx].origIdx !== item.questionObj.correct)
+        .map(item => item.questionObj);
+
+      const retryBtn = document.getElementById("retry-wrong-btn");
+      if (wrongObjs.length > 0) {
+        document.getElementById("summary-details").textContent = `You missed or skipped ${wrongObjs.length} question(s). Review them now to reinforce weak areas.`;
+        retryBtn.textContent = `Retry Wrong Answers (${wrongObjs.length})`;
+        retryBtn.classList.remove("hidden");
+        retryBtn.onclick = () => startQuiz(wrongObjs);
+      } else {
+        document.getElementById("summary-details").textContent = "Perfect score! Every question in this session was answered correctly.";
+        retryBtn.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("show-options-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      revealOptions();
+    });
+
+    document.getElementById("star-toggle-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      toggleCurrentStar();
+    });
+
+    document.getElementById("rev-toggle-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      toggleCurrentRevision();
+    });
+
+    document.getElementById("think-mode").addEventListener("change", () => {
+      if (sessionItems.length > 0 && !document.getElementById("quiz-active-area").classList.contains("hidden")) {
+        renderQuestion();
+      }
+    });
+
+    document.getElementById("prev-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      if (currentIndex > 0) {
+        currentIndex--;
+        renderQuestion();
+      }
+    });
+
+    document.getElementById("next-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      if (currentIndex < sessionItems.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      } else {
+        showSummary();
+      }
+    });
+
+    document.getElementById("session-length").addEventListener("change", () => startQuiz());
+    document.getElementById("filter-starred").addEventListener("change", () => startQuiz());
+    document.getElementById("filter-revision").addEventListener("change", () => startQuiz());
+    document.getElementById("filter-unattempted").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        document.getElementById("filter-missed").checked = false;
+      }
+      startQuiz();
+    });
+    document.getElementById("filter-missed").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        document.getElementById("filter-unattempted").checked = false;
+      }
+      startQuiz();
+    });
+    document.getElementById("shuffle-qs").addEventListener("change", () => startQuiz());
+    document.getElementById("shuffle-opts").addEventListener("change", () => startQuiz());
+    document.getElementById("restart-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      startQuiz();
+    });
+    document.getElementById("restart-summary-btn").addEventListener("click", () => startQuiz());
+    document.getElementById("empty-reset-btn").addEventListener("click", () => {
+      selectedTopicKeys.clear();
+      selectedRegions.clear();
+      selectedFiles.clear();
+      document.getElementById("filter-starred").checked = false;
+      document.getElementById("filter-revision").checked = false;
+      document.getElementById("filter-unattempted").checked = false;
+      document.getElementById("filter-missed").checked = false;
+      if (!document.getElementById("filter-drawer").classList.contains("hidden")) {
+        buildFilterDrawer();
+      }
+      updateFilterButtonLabel();
+      startQuiz();
+    });
+
+    // Release focus after a quiz control is changed, so keyboard shortcuts keep working
+    tabs.quiz.view.addEventListener("change", (e) => {
+      if (!e.target.closest("#filter-drawer")) e.target.blur();
+    });
+
+    // Desktop Keyboard Shortcuts
+    document.addEventListener("keydown", (e) => {
+      if (tabs.quiz.view.classList.contains("hidden")) return;
+      if (document.getElementById("quiz-active-area").classList.contains("hidden")) return;
+      if (!document.getElementById("filter-drawer").classList.contains("hidden")) return;
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (tag === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const item = sessionItems[currentIndex];
+      if (!item) return;
+
+      const thinkMode = document.getElementById("think-mode").checked;
+      const isAnswered = item.chosenDisplayIdx !== undefined;
+      const isRevealed = !thinkMode || item.optionsRevealed || isAnswered;
+      const key = e.key.toLowerCase();
+
+      if (key === "s") {
+        e.preventDefault();
+        toggleCurrentStar();
+        return;
+      }
+
+      if (key === "r") {
+        e.preventDefault();
+        toggleCurrentRevision();
+        return;
+      }
+
+      if (!isRevealed) {
+        if (key === " " || key === "enter") {
+          e.preventDefault();
+          revealOptions();
+        }
+        return;
+      }
+
+      if (!isAnswered) {
+        if (key === "a" || key === "1") {
+          e.preventDefault();
+          selectOption(0);
+        } else if (key === "b" || key === "2") {
+          e.preventDefault();
+          selectOption(1);
+        } else if (key === "c" || key === "3") {
+          e.preventDefault();
+          selectOption(2);
+        } else if (key === "d" || key === "4") {
+          e.preventDefault();
+          selectOption(3);
+        }
+      } else if (key === "enter") {
+        e.preventDefault();
+        document.getElementById("next-btn").click();
+      }
+    });
+
+    /* =========================================================================
+       7. MANAGE MCQS (ADD / EDIT / BULK RENAME / PAGINATION / MOVE TO TRASH)
+       ========================================================================= */
+    let editingId = null;
+    let currentPage = 1;
+    const PAGE_SIZE = 50;
+    let selectedManageIds = new Set();
+
+    function clearManageSelection() {
+      selectedManageIds.clear();
+      const selectAllBox = document.getElementById("select-page-checkbox");
+      if (selectAllBox) selectAllBox.checked = false;
+      updateBulkDeleteButton();
+    }
+
+    function populateDatalists() {
+      const active = getActiveQuestions();
+      const subjects = Array.from(new Set(active.map(q => q.subject || "General"))).sort();
+      const subtopics = Array.from(new Set(active.map(q => q.subtopic).filter(Boolean))).sort();
+      const regions = Array.from(new Set(active.map(q => q.region || "National / General"))).sort();
+
+      document.getElementById("list-subjects").innerHTML = subjects.map(s => `<option value="${escapeHTML(s)}">`).join("");
+      document.getElementById("list-subtopics").innerHTML = subtopics.map(s => `<option value="${escapeHTML(s)}">`).join("");
+      document.getElementById("list-regions").innerHTML = regions.map(r => `<option value="${escapeHTML(r)}">`).join("");
+    }
+
+    document.getElementById("mcq-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const subject = document.getElementById("input-subject").value.trim() || "General";
+      const subtopic = document.getElementById("input-subtopic").value.trim();
+      const region = document.getElementById("input-region").value.trim() || "National / General";
+      const question = document.getElementById("input-question").value.trim();
+      const options = [
+        document.getElementById("input-opt-0").value.trim(),
+        document.getElementById("input-opt-1").value.trim(),
+        document.getElementById("input-opt-2").value.trim(),
+        document.getElementById("input-opt-3").value.trim()
+      ];
+
+      if (!question || options.some(o => o === "")) {
+        alert("Please fill in the question and all four options.");
+        return;
+      }
+
+      if (new Set(options.map(normalizeQuestionText)).size !== 4) {
+        alert("All four options must be distinct. Remove duplicate option text before saving.");
+        return;
+      }
+
+      if (hasPositionDependentOption(options)) {
+        const proceed = confirm(
+          "One or more options use position-dependent wording (such as 'Both A and B' or 'All of the above'), which can become invalid when 'Shuffle Opts' is active.\n\nSave anyway?"
+        );
+        if (!proceed) return;
+      }
+
+      const correct = Number(document.getElementById("input-correct").value);
+      const starred = document.getElementById("input-starred").checked;
+      const revision = document.getElementById("input-revision").checked;
+      const explanation = cleanExplanationText(document.getElementById("input-explanation").value);
+
+      try {
+        if (editingId) {
+          const existing = allQuestions.find(q => q.id === editingId && !q.deleted);
+          if (existing) {
+            const updatedRecord = { ...existing, subject, subtopic, region, question, options, correct, starred, revision, explanation };
+            await dbPut(updatedRecord);
+            Object.assign(existing, updatedRecord);
+          }
+          resetForm();
+        } else {
+          const newQ = {
+            id: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            subject,
+            subtopic,
+            region,
+            question,
+            options,
+            correct,
+            explanation,
+            starred,
+            revision,
+            attempted: false,
+            lastWrong: false,
+            deleted: false,
+            deletedAt: null,
+            sourceFile: "Manual Entry",
+            importedAt: new Date().toISOString()
+          };
+          await dbPut(newQ);
+          allQuestions.unshift(newQ);
+          e.target.reset();
+        }
+      } catch (_) {
+        return;
+      }
+
+      recordDataChange(1);
+      pruneStaleFilters();
+      updateGlobalCounters();
+      populateDatalists();
+      populateRenameDropdown();
+      renderManageList();
+      syncQuizWithDatabase();
+    });
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById("mcq-form").reset();
+      document.getElementById("form-title").textContent = "Add New Question";
+      document.getElementById("save-btn").textContent = "Save Question";
+      document.getElementById("cancel-edit-btn").classList.add("hidden");
+    }
+
+    document.getElementById("cancel-edit-btn").addEventListener("click", resetForm);
+
+    function startEdit(id) {
+      const q = allQuestions.find(item => item.id === id && !item.deleted);
+      if (!q) return;
+
+      editingId = id;
+      document.getElementById("input-subject").value = q.subject === "General" ? "" : q.subject;
+      document.getElementById("input-subtopic").value = q.subtopic || "";
+      document.getElementById("input-region").value = q.region === "National / General" ? "" : q.region;
+      document.getElementById("input-question").value = q.question;
+      document.getElementById("input-opt-0").value = q.options[0];
+      document.getElementById("input-opt-1").value = q.options[1];
+      document.getElementById("input-opt-2").value = q.options[2];
+      document.getElementById("input-opt-3").value = q.options[3];
+      document.getElementById("input-correct").value = String(q.correct);
+      document.getElementById("input-starred").checked = Boolean(q.starred);
+      document.getElementById("input-revision").checked = Boolean(q.revision);
+      document.getElementById("input-explanation").value = q.explanation;
+
+      document.getElementById("form-title").textContent = "Edit Question";
+      document.getElementById("save-btn").textContent = "Update Question";
+      document.getElementById("cancel-edit-btn").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function populateRenameDropdown() {
+      const field = document.getElementById("rename-field").value;
+      const oldSelect = document.getElementById("rename-old");
+      const values = Array.from(new Set(getActiveQuestions().map(q => q[field]).filter(Boolean))).sort();
+
+      oldSelect.innerHTML = values.length === 0
+        ? `<option value="">(None available)</option>`
+        : values.map(v => `<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`).join("");
+    }
+
+    document.getElementById("rename-field").addEventListener("change", populateRenameDropdown);
+
+    document.getElementById("rename-submit-btn").addEventListener("click", async () => {
+      const field = document.getElementById("rename-field").value;
+      const oldVal = document.getElementById("rename-old").value;
+      const newVal = document.getElementById("rename-new").value.trim();
+
+      if (!oldVal || !newVal || oldVal === newVal) return;
+
+      const toUpdate = getActiveQuestions().filter(q => q[field] === oldVal);
+      if (toUpdate.length === 0) return;
+
+      if (!confirm(`Rename "${oldVal}" to "${newVal}" across ${toUpdate.length} question(s)?`)) return;
+
+      const stagedUpdates = toUpdate.map(q => ({ ...q, [field]: newVal }));
+      try {
+        await dbPutMany(stagedUpdates);
+      } catch (_) {
+        return;
+      }
+
+      if (field === "region" && selectedRegions.has(oldVal)) {
+        selectedRegions.delete(oldVal);
+        selectedRegions.add(newVal);
+      } else if (field === "subject") {
+        const updatedKeys = new Set();
+        selectedTopicKeys.forEach(k => {
+          const [subj, sub] = k.split("||");
+          updatedKeys.add(subj === oldVal ? `${newVal}||${sub}` : k);
+        });
+        selectedTopicKeys = updatedKeys;
+      } else if (field === "subtopic") {
+        const updatedKeys = new Set();
+        selectedTopicKeys.forEach(k => {
+          const [subj, sub] = k.split("||");
+          updatedKeys.add(sub === oldVal ? `${subj}||${newVal}` : k);
+        });
+        selectedTopicKeys = updatedKeys;
+      }
+
+      toUpdate.forEach(q => { q[field] = newVal; });
+      recordDataChange(toUpdate.length);
+      pruneStaleFilters();
+
+      document.getElementById("rename-new").value = "";
+      populateDatalists();
+      populateRenameDropdown();
+      renderManageList();
+      syncQuizWithDatabase();
+    });
+
+    async function moveQuestionsToTrash(questionsToTrash) {
+      if (!questionsToTrash || questionsToTrash.length === 0) return false;
+
+      const nowIso = new Date().toISOString();
+      const stagedTrash = questionsToTrash.map(q => ({
+        ...q,
+        deleted: true,
+        deletedAt: nowIso
+      }));
+
+      try {
+        await dbPutMany(stagedTrash);
+      } catch (_) {
+        return false;
+      }
+
+      autoSafetyBackupIfLarge(questionsToTrash.length, "auto_pre_trash");
+
+      questionsToTrash.forEach(q => {
+        q.deleted = true;
+        q.deletedAt = nowIso;
+        if (editingId === q.id) resetForm();
+      });
+
+      recordDataChange(questionsToTrash.length);
+      pruneStaleFilters();
+      updateGlobalCounters();
+      populateDatalists();
+      populateRenameDropdown();
+      syncQuizWithDatabase();
+      return true;
+    }
+
+    function getManageFilteredQuestions() {
+      const query = document.getElementById("manage-search").value.trim().toLowerCase();
+      const status = document.getElementById("manage-status-filter").value;
+
+      return getActiveQuestions().filter(q => {
+        if (status === "STARRED" && !q.starred) return false;
+        if (status === "REVISION" && !q.revision) return false;
+        if (status === "BOTH" && (!q.starred || !q.revision)) return false;
+        if (status === "MISSED" && !q.lastWrong) return false;
+        if (status === "UNATTEMPTED" && q.attempted) return false;
+        if (!query) return true;
+
+        return (
+          (q.question || "").toLowerCase().includes(query) ||
+          (q.subject || "").toLowerCase().includes(query) ||
+          (q.subtopic || "").toLowerCase().includes(query) ||
+          (q.region || "").toLowerCase().includes(query) ||
+          (q.sourceFile || "").toLowerCase().includes(query)
+        );
+      });
+    }
+
+    function updateBulkDeleteButton() {
+      const btn = document.getElementById("delete-selected-btn");
+      if (selectedManageIds.size > 0) {
+        btn.textContent = `Move Selected to Trash (${selectedManageIds.size})`;
+        btn.classList.remove("hidden");
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
+    function renderManageList() {
+      const filtered = getManageFilteredQuestions();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      document.getElementById("manage-filtered-count").textContent = filtered.length;
+      document.getElementById("page-info").textContent = `Page ${currentPage} of ${totalPages}`;
+      document.getElementById("page-prev-btn").disabled = currentPage <= 1;
+      document.getElementById("page-next-btn").disabled = currentPage >= totalPages;
+
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+      const listEl = document.getElementById("manage-list");
+      const letters = ["A", "B", "C", "D"];
+
+      document.getElementById("select-page-checkbox").checked =
+        pageItems.length > 0 && pageItems.every(q => selectedManageIds.has(q.id));
+
+      if (pageItems.length === 0) {
+        listEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem; padding: 12px 0;">No questions match your search.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      pageItems.forEach(q => {
+        const div = document.createElement("div");
+        div.className = "manage-item";
+        div.innerHTML = `
+          <div class="manage-item-top">
+            <div class="manage-item-left">
+              <input type="checkbox" class="row-check" ${selectedManageIds.has(q.id) ? "checked" : ""} />
+              <button type="button" class="star-btn ${q.starred ? "starred" : ""}" style="padding: 2px 8px; font-size: 0.78rem;" title="Toggle Important">
+                ${q.starred ? "&#9733;" : "&#9734;"}
+              </button>
+              <button type="button" class="rev-btn ${q.revision ? "revised" : ""}" style="padding: 2px 8px; font-size: 0.78rem;" title="Toggle Extra Revision">
+                &#8635;
+              </button>
+              <span class="badge badge-subject">${escapeHTML(q.subject || "General")}</span>
+              ${q.subtopic ? `<span class="badge badge-subtopic">${escapeHTML(q.subtopic)}</span>` : ""}
+              ${q.region ? `<span class="badge badge-region">${escapeHTML(q.region)}</span>` : ""}
+              ${q.lastWrong ? `<span class="badge badge-missed">Missed</span>` : ""}
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" class="btn btn-secondary btn-sm edit-btn">Edit</button>
+              <button type="button" class="btn btn-danger btn-sm del-btn">Trash</button>
+            </div>
+          </div>
+          <div class="manage-item-q">${escapeHTML(q.question)}</div>
+          <div class="manage-item-meta">
+            Answer: <strong>${letters[q.correct]} (${escapeHTML(q.options[q.correct])})</strong> &bull; Source: ${escapeHTML(q.sourceFile || "Manual")}
+          </div>
+        `;
+
+        div.querySelector(".row-check").addEventListener("change", (e) => {
+          if (e.target.checked) selectedManageIds.add(q.id);
+          else selectedManageIds.delete(q.id);
+          document.getElementById("select-page-checkbox").checked =
+            pageItems.length > 0 && pageItems.every(item => selectedManageIds.has(item.id));
+          updateBulkDeleteButton();
+        });
+
+        div.querySelector(".star-btn").addEventListener("click", async () => {
+          try {
+            await saveFlags(q, cur => ({ starred: !cur.starred }));
+            recordDataChange(1);
+            updateGlobalCounters();
+            renderManageList();
+            if (document.getElementById("filter-starred").checked) {
+              startQuiz();
+            }
+          } catch (_) {
+            // Keep previous star state on disk failure
+          }
+        });
+
+        div.querySelector(".rev-btn").addEventListener("click", async () => {
+          try {
+            await saveFlags(q, cur => ({ revision: !cur.revision }));
+            recordDataChange(1);
+            updateGlobalCounters();
+            renderManageList();
+            if (document.getElementById("filter-revision").checked) {
+              startQuiz();
+            }
+          } catch (_) {
+            // Keep previous revision state on disk failure
+          }
+        });
+
+        div.querySelector(".edit-btn").addEventListener("click", () => startEdit(q.id));
+
+        div.querySelector(".del-btn").addEventListener("click", async () => {
+          if (!(await moveQuestionsToTrash([q]))) return;
+          selectedManageIds.delete(q.id);
+          updateBulkDeleteButton();
+          renderManageList();
+        });
+
+        listEl.appendChild(div);
+      });
+    }
+
+    document.getElementById("manage-search").addEventListener("input", () => {
+      currentPage = 1;
+      clearManageSelection();
+      renderManageList();
+    });
+
+    document.getElementById("manage-status-filter").addEventListener("change", () => {
+      currentPage = 1;
+      clearManageSelection();
+      renderManageList();
+    });
+
+    document.getElementById("page-prev-btn").addEventListener("click", () => {
+      if (currentPage > 1) {
+        currentPage--;
+        clearManageSelection();
+        renderManageList();
+      }
+    });
+
+    document.getElementById("page-next-btn").addEventListener("click", () => {
+      currentPage++;
+      clearManageSelection();
+      renderManageList();
+    });
+
+    document.getElementById("select-page-checkbox").addEventListener("change", (e) => {
+      const filtered = getManageFilteredQuestions();
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      pageItems.forEach(q => {
+        if (e.target.checked) selectedManageIds.add(q.id);
+        else selectedManageIds.delete(q.id);
+      });
+      updateBulkDeleteButton();
+      renderManageList();
+    });
+
+    document.getElementById("delete-selected-btn").addEventListener("click", async () => {
+      if (selectedManageIds.size === 0) return;
+      const targets = getActiveQuestions().filter(q => selectedManageIds.has(q.id));
+      if (targets.length === 0) return;
+
+      const backupNote = targets.length >= 10
+        ? "\n\nAn automatic safety backup (.json) will also download when moved."
+        : "";
+      if (!confirm(`Move ${targets.length} selected question(s) to the Trash tab?${backupNote}`)) return;
+
+      if (!(await moveQuestionsToTrash(targets))) return;
+      clearManageSelection();
+      renderManageList();
+    });
+
+    /* =========================================================================
+       8. RECYCLE BIN (TRASH) TAB (RESTORE & PERMANENT DELETE)
+       ========================================================================= */
+    let trashPage = 1;
+    let selectedTrashIds = new Set();
+
+    function clearTrashSelection() {
+      selectedTrashIds.clear();
+      const selectAllBox = document.getElementById("trash-select-page-checkbox");
+      if (selectAllBox) selectAllBox.checked = false;
+      updateTrashBulkButtons();
+    }
+
+    function getTrashFilteredQuestions() {
+      const query = document.getElementById("trash-search").value.trim().toLowerCase();
+      return getTrashedQuestions()
+        .sort((a, b) => (b.deletedAt || "").localeCompare(a.deletedAt || ""))
+        .filter(q => {
+          if (!query) return true;
+          return (
+            (q.question || "").toLowerCase().includes(query) ||
+            (q.subject || "").toLowerCase().includes(query) ||
+            (q.subtopic || "").toLowerCase().includes(query) ||
+            (q.region || "").toLowerCase().includes(query) ||
+            (q.sourceFile || "").toLowerCase().includes(query)
+          );
+        });
+    }
+
+    function updateTrashBulkButtons() {
+      const restoreBtn = document.getElementById("trash-restore-selected-btn");
+      const deleteBtn = document.getElementById("trash-delete-selected-btn");
+      const emptyBtn = document.getElementById("empty-trash-btn");
+      const totalTrashed = getTrashedQuestions().length;
+
+      emptyBtn.classList.toggle("hidden", totalTrashed === 0);
+
+      if (selectedTrashIds.size > 0) {
+        restoreBtn.textContent = `Restore Selected (${selectedTrashIds.size})`;
+        deleteBtn.textContent = `Delete Forever (${selectedTrashIds.size})`;
+        restoreBtn.classList.remove("hidden");
+        deleteBtn.classList.remove("hidden");
+      } else {
+        restoreBtn.classList.add("hidden");
+        deleteBtn.classList.add("hidden");
+      }
+    }
+
+    async function restoreQuestionsFromTrash(questionsToRestore) {
+      if (!questionsToRestore || questionsToRestore.length === 0) return false;
+
+      const stagedRestore = questionsToRestore.map(q => ({
+        ...q,
+        deleted: false,
+        deletedAt: null
+      }));
+
+      try {
+        await dbPutMany(stagedRestore);
+      } catch (_) {
+        return false;
+      }
+
+      questionsToRestore.forEach(q => {
+        q.deleted = false;
+        q.deletedAt = null;
+      });
+
+      recordDataChange(questionsToRestore.length);
+      updateGlobalCounters();
+      populateDatalists();
+      populateRenameDropdown();
+      syncQuizWithDatabase();
+      return true;
+    }
+
+    async function permanentlyDeleteQuestions(questionsToErase) {
+      if (!questionsToErase || questionsToErase.length === 0) return false;
+
+      const idSet = new Set(questionsToErase.map(q => q.id));
+      autoSafetyBackupIfLarge(questionsToErase.length, "auto_pre_permanent_delete");
+
+      try {
+        await dbDeleteMany(Array.from(idSet));
+      } catch (_) {
+        return false;
+      }
+
+      allQuestions = allQuestions.filter(q => !idSet.has(q.id));
+      recordDataChange(idSet.size);
+      pruneStaleFilters();
+      updateGlobalCounters();
+      syncQuizWithDatabase();
+      return true;
+    }
+
+    function renderTrashList() {
+      const filtered = getTrashFilteredQuestions();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (trashPage > totalPages) trashPage = totalPages;
+
+      document.getElementById("trash-filtered-count").textContent = filtered.length;
+      document.getElementById("trash-page-info").textContent = `Page ${trashPage} of ${totalPages}`;
+      document.getElementById("trash-page-prev-btn").disabled = trashPage <= 1;
+      document.getElementById("trash-page-next-btn").disabled = trashPage >= totalPages;
+
+      updateTrashBulkButtons();
+
+      const startIdx = (trashPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+      const listEl = document.getElementById("trash-list");
+      const letters = ["A", "B", "C", "D"];
+
+      document.getElementById("trash-select-page-checkbox").checked =
+        pageItems.length > 0 && pageItems.every(q => selectedTrashIds.has(q.id));
+
+      if (pageItems.length === 0) {
+        listEl.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem; padding: 12px 0;">Trash is empty.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      pageItems.forEach(q => {
+        const deletedDate = q.deletedAt ? new Date(q.deletedAt).toLocaleString() : "Recently";
+        const div = document.createElement("div");
+        div.className = "manage-item";
+        div.innerHTML = `
+          <div class="manage-item-top">
+            <div class="manage-item-left">
+              <input type="checkbox" class="trash-row-check" ${selectedTrashIds.has(q.id) ? "checked" : ""} />
+              ${q.starred ? `<span class="badge" style="background:#fef3c7;color:#b45309;">&#9733; Important</span>` : ""}
+              ${q.revision ? `<span class="badge" style="background:#f3e8ff;color:#6d28d9;">&#8635; Revision</span>` : ""}
+              <span class="badge badge-subject">${escapeHTML(q.subject || "General")}</span>
+              ${q.subtopic ? `<span class="badge badge-subtopic">${escapeHTML(q.subtopic)}</span>` : ""}
+              ${q.region ? `<span class="badge badge-region">${escapeHTML(q.region)}</span>` : ""}
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" class="btn btn-primary btn-sm restore-btn">Restore</button>
+              <button type="button" class="btn btn-danger btn-sm perm-del-btn">Delete Forever</button>
+            </div>
+          </div>
+          <div class="manage-item-q">${escapeHTML(q.question)}</div>
+          <div class="manage-item-meta">
+            Answer: <strong>${letters[q.correct]} (${escapeHTML(q.options[q.correct])})</strong> &bull; Source: ${escapeHTML(q.sourceFile || "Manual")} &bull; Trashed: ${escapeHTML(deletedDate)}
+          </div>
+        `;
+
+        div.querySelector(".trash-row-check").addEventListener("change", (e) => {
+          if (e.target.checked) selectedTrashIds.add(q.id);
+          else selectedTrashIds.delete(q.id);
+          document.getElementById("trash-select-page-checkbox").checked =
+            pageItems.length > 0 && pageItems.every(item => selectedTrashIds.has(item.id));
+          updateTrashBulkButtons();
+        });
+
+        div.querySelector(".restore-btn").addEventListener("click", async () => {
+          if (!(await restoreQuestionsFromTrash([q]))) return;
+          selectedTrashIds.delete(q.id);
+          renderTrashList();
+        });
+
+        div.querySelector(".perm-del-btn").addEventListener("click", async () => {
+          if (!confirm("Permanently delete this question? This action cannot be undone.")) return;
+          if (!(await permanentlyDeleteQuestions([q]))) return;
+          selectedTrashIds.delete(q.id);
+          renderTrashList();
+        });
+
+        listEl.appendChild(div);
+      });
+    }
+
+    document.getElementById("trash-search").addEventListener("input", () => {
+      trashPage = 1;
+      clearTrashSelection();
+      renderTrashList();
+    });
+
+    document.getElementById("trash-page-prev-btn").addEventListener("click", () => {
+      if (trashPage > 1) {
+        trashPage--;
+        clearTrashSelection();
+        renderTrashList();
+      }
+    });
+
+    document.getElementById("trash-page-next-btn").addEventListener("click", () => {
+      trashPage++;
+      clearTrashSelection();
+      renderTrashList();
+    });
+
+    document.getElementById("trash-select-page-checkbox").addEventListener("change", (e) => {
+      const filtered = getTrashFilteredQuestions();
+      const startIdx = (trashPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      pageItems.forEach(q => {
+        if (e.target.checked) selectedTrashIds.add(q.id);
+        else selectedTrashIds.delete(q.id);
+      });
+      updateTrashBulkButtons();
+      renderTrashList();
+    });
+
+    document.getElementById("trash-restore-selected-btn").addEventListener("click", async () => {
+      if (selectedTrashIds.size === 0) return;
+      const targets = getTrashedQuestions().filter(q => selectedTrashIds.has(q.id));
+      if (!(await restoreQuestionsFromTrash(targets))) return;
+      clearTrashSelection();
+      renderTrashList();
+    });
+
+    document.getElementById("trash-delete-selected-btn").addEventListener("click", async () => {
+      if (selectedTrashIds.size === 0) return;
+      const targets = getTrashedQuestions().filter(q => selectedTrashIds.has(q.id));
+      const backupNote = targets.length >= 10
+        ? "\n\nAn automatic safety backup (.json) will also download first."
+        : "";
+      if (!confirm(`Permanently delete ${targets.length} question(s) from Trash? This cannot be undone.${backupNote}`)) return;
+
+      if (!(await permanentlyDeleteQuestions(targets))) return;
+      clearTrashSelection();
+      renderTrashList();
+    });
+
+    document.getElementById("empty-trash-btn").addEventListener("click", async () => {
+      const targets = getTrashedQuestions();
+      if (targets.length === 0) return;
+      const backupNote = targets.length >= 10
+        ? "\n\nAn automatic safety backup (.json) will also download first."
+        : "";
+      if (!confirm(`Permanently empty all ${targets.length} question(s) from Trash? This cannot be undone.${backupNote}`)) return;
+
+      if (!(await permanentlyDeleteQuestions(targets))) return;
+      clearTrashSelection();
+      renderTrashList();
+    });
+
+    /* =========================================================================
+       9. BACKUP, SMART MERGE IMPORT & IMPORT HISTORY BATCH ACTIONS
+       ========================================================================= */
+    document.getElementById("export-btn").addEventListener("click", () => {
+      const filename = triggerJsonDownload(allQuestions, "mcq_full_backup", false);
+      resetBackupCounter();
+      const exportStatusEl = document.getElementById("export-status");
+      exportStatusEl.style.color = "var(--correct-text)";
+      exportStatusEl.textContent = `Backup "${filename}" sent to your browser. Please verify that the file finished saving in your Downloads folder.`;
+    });
+
+    document.getElementById("import-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      const statusEl = document.getElementById("import-status");
+      const warningBoxEl = document.getElementById("import-warning-box");
+      warningBoxEl.classList.add("hidden");
+      warningBoxEl.innerHTML = "";
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        try {
+          const parsed = JSON.parse(event.target.result);
+          if (!Array.isArray(parsed)) throw new Error("JSON file must contain a list [...] of questions.");
+
+          // Guard against answer keys counted from 1 (1-4) instead of from 0 (0-3)
+          const keys = parsed.map(it => {
+            const c = it ? it.correct : undefined;
+            return (typeof c === "string" && /^\s*\d+\s*$/.test(c)) ? Number(c) : c;
+          });
+          if (keys.includes(4)) {
+            throw new Error(`Item #${keys.indexOf(4) + 1} has "correct": 4, so this file may be counting answers from 1 instead of 0. NOTHING was imported. Ask the AI to redo the keys as 0, 1, 2 or 3 and check them.`);
+          }
+          if (keys.length >= 10 && keys.every(k => typeof k === "number" && k !== 0) &&
+              !confirm(`Check before importing: none of these ${keys.length} questions has the FIRST option as the answer. The AI may have counted from 1 instead of 0, which would make every answer wrong.\n\nOpen the file and check a few answers.\n\nOK = I checked, the answers are right. Import.\nCancel = import nothing.`)) {
+            throw new Error("Stopped by you. Nothing was imported.");
+          }
+
+          const mode = document.getElementById("import-mode").value;
+          const existingByFingerprint = new Map();
+          const addToIndex = (q) => {
+            const fp = getQuestionFingerprint(q);
+            if (!existingByFingerprint.has(fp)) existingByFingerprint.set(fp, []);
+            existingByFingerprint.get(fp).push(q);
+          };
+          const existingIds = new Set();
+
+          if (mode === "merge") {
+            allQuestions.forEach(q => {
+              addToIndex(q);
+              existingIds.add(q.id);
+            });
+          }
+
+          const batchTimestamp = new Date().toISOString();
+          const newItems = [];
+          const newItemsSet = new Set();
+          const pendingPatches = new Map();
+          const answerConflicts = [];
+          const skippedDetails = [];
+          let skippedDuplicates = 0;
+          let skippedInTrash = 0;
+          let skippedInvalid = 0;
+          let positionDependentCount = 0;
+
+          parsed.forEach((item, idx) => {
+            const { record: cleanItem, error } = validateAndSanitizeQuestion(
+              {
+                ...item,
+                sourceFile: (item && item.sourceFile) ? item.sourceFile : file.name,
+                importedAt: (item && item.importedAt) ? item.importedAt : batchTimestamp
+              },
+              idx,
+              true
+            );
+
+            if (!cleanItem) {
+              skippedInvalid++;
+              const rawStem = item && typeof item.question === "string" ? item.question.trim() : "";
+              const preview = rawStem ? ` — "${rawStem.slice(0, 55)}${rawStem.length > 55 ? "..." : ""}"` : "";
+              skippedDetails.push(`Item #${idx + 1}: ${error}${preview}`);
+              return;
+            }
+
+            if (hasPositionDependentOption(cleanItem.options)) {
+              positionDependentCount++;
+            }
+
+            const fingerprint = getQuestionFingerprint(cleanItem);
+            const matches = existingByFingerprint.get(fingerprint) || [];
+            const latest = (r) => pendingPatches.get(r) || r;
+            const answerOf = (r) => normalizeQuestionText(r.options[r.correct]);
+            const sameAnswer = matches.filter(r => answerOf(latest(r)) === answerOf(cleanItem));
+
+            if (mode === "replace") {
+              // Drop only exact repeats; anything that differs is kept
+              if (sameAnswer.some(r => r.deleted === cleanItem.deleted &&
+                  normalizeQuestionText(r.explanation) === normalizeQuestionText(cleanItem.explanation))) {
+                skippedDuplicates++;
+                return;
+              }
+            } else if (matches.length > 0) {
+              const existing = sameAnswer.find(r => !r.deleted) || sameAnswer[0] ||
+                matches.find(r => !r.deleted) || matches[0];
+              if (existing.deleted) {
+                skippedInTrash++;
+                return;
+              }
+
+              const currentRef = pendingPatches.get(existing) || existing;
+              const currentAnswerNorm = normalizeQuestionText(currentRef.options[currentRef.correct]);
+              const newAnswerNorm = normalizeQuestionText(cleanItem.options[cleanItem.correct]);
+              const currentExpNorm = normalizeQuestionText(currentRef.explanation);
+              const newExpNorm = normalizeQuestionText(cleanItem.explanation);
+
+              if (currentAnswerNorm !== newAnswerNorm) {
+                answerConflicts.push({
+                  existingRef: existing,
+                  cleanItem
+                });
+              } else if (currentExpNorm !== newExpNorm && newExpNorm !== normalizeQuestionText("No explanatory note provided.")) {
+                if (newItemsSet.has(existing)) {
+                  existing.explanation = cleanItem.explanation;
+                } else {
+                  pendingPatches.set(existing, {
+                    ...currentRef,
+                    explanation: cleanItem.explanation
+                  });
+                }
+              } else {
+                skippedDuplicates++;
+              }
+              return;
+            }
+
+            if (existingIds.has(cleanItem.id)) {
+              cleanItem.id = "imp_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 7);
+            }
+
+            addToIndex(cleanItem);
+            existingIds.add(cleanItem.id);
+            newItems.push(cleanItem);
+            newItemsSet.add(cleanItem);
+          });
+
+          if (answerConflicts.length > 0) {
+            const sample = answerConflicts[0].cleanItem.question.slice(0, 80);
+            const overwriteAnswers = confirm(
+              `${answerConflicts.length} question(s) in "${file.name}" have the same text and options as a saved (or earlier) question but a DIFFERENT answer.\nFirst one: "${sample}"\n\nOK = these are corrections: replace the old answers.\nCancel = keep the old answers.`
+            );
+            if (overwriteAnswers) {
+              answerConflicts.forEach(({ existingRef, cleanItem }) => {
+                const currentRef = pendingPatches.get(existingRef) || existingRef;
+                const newAnswerNorm = normalizeQuestionText(cleanItem.options[cleanItem.correct]);
+                const matchedIdx = currentRef.options.findIndex(
+                  opt => normalizeQuestionText(opt) === newAnswerNorm
+                );
+                const nextOptions = matchedIdx !== -1 ? currentRef.options : cleanItem.options;
+                const nextCorrect = matchedIdx !== -1 ? matchedIdx : cleanItem.correct;
+
+                if (newItemsSet.has(existingRef)) {
+                  existingRef.options = nextOptions;
+                  existingRef.correct = nextCorrect;
+                  if (cleanItem.explanation !== "No explanatory note provided.") existingRef.explanation = cleanItem.explanation;
+                } else {
+                  pendingPatches.set(existingRef, {
+                    ...currentRef,
+                    options: nextOptions,
+                    correct: nextCorrect,
+                    explanation: cleanItem.explanation === "No explanatory note provided." ? currentRef.explanation : cleanItem.explanation
+                  });
+                }
+              });
+            } else if (confirm("Your old answers will be kept.\n\nAre the imported ones really DIFFERENT questions (for example, another passage)?\nOK = add them as separate questions.\nCancel = skip them.")) {
+              answerConflicts.forEach(({ cleanItem }) => {
+                if (existingIds.has(cleanItem.id)) {
+                  cleanItem.id = "imp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+                }
+                existingIds.add(cleanItem.id);
+                newItems.push(cleanItem);
+              });
+            } else {
+              skippedDuplicates += answerConflicts.length;
+            }
+          }
+
+          if (newItems.length === 0 && pendingPatches.size === 0 && skippedDuplicates === 0 && skippedInTrash === 0) {
+            const firstReason = skippedDetails.length > 0 ? ` (${skippedDetails[0]})` : "";
+            throw new Error("No valid questions found in this file." + firstReason);
+          }
+
+          if (mode === "replace") {
+            if (allQuestions.length > 0) {
+              const proceed = confirm(
+                `Replace All will permanently overwrite your current ${getActiveQuestions().length} active and ${getTrashedQuestions().length} trashed question(s).\n\nAn automatic safety backup (.json) will download first.\n\nThe new file has ${newItems.length} valid question(s); ${skippedInvalid} could not be read and will NOT be included. Continue?`
+              );
+              if (!proceed) {
+                e.target.value = "";
+                return;
+              }
+              triggerJsonDownload(allQuestions, "mcq_auto_pre_replace", true);
+            }
+            await dbReplaceAll(newItems);
+            allQuestions = newItems;
+            selectedTopicKeys.clear();
+            selectedRegions.clear();
+            selectedFiles.clear();
+          } else {
+            const patchedClones = Array.from(pendingPatches.values());
+            const toPersist = [...newItems, ...patchedClones];
+            if (toPersist.length > 0) {
+              await dbPutMany(toPersist);
+            }
+            pendingPatches.forEach((patchedClone, targetRef) => {
+              Object.assign(targetRef, patchedClone);
+            });
+            if (newItems.length > 0) {
+              allQuestions = [...newItems, ...allQuestions];
+            }
+          }
+
+          const changedTotal = newItems.length + pendingPatches.size;
+          if (changedTotal > 0) recordDataChange(changedTotal);
+          pruneStaleFilters();
+          updateGlobalCounters();
+          renderImportHistory();
+          startQuiz();
+
+          const notes = [];
+          if (pendingPatches.size > 0) notes.push(`${pendingPatches.size} existing question(s) updated`);
+          if (skippedDuplicates > 0) notes.push(`${skippedDuplicates} duplicate/preserved question(s) skipped`);
+          if (skippedInTrash > 0) notes.push(`${skippedInTrash} already in Trash`);
+
+          statusEl.style.color = "var(--correct-text)";
+          statusEl.textContent = `Imported ${newItems.length} new question(s) from "${file.name}".` +
+            (notes.length > 0 ? ` (${notes.join("; ")}.)` : "");
+
+          if (skippedInvalid > 0 || positionDependentCount > 0) {
+            const warningParts = [];
+            if (skippedInvalid > 0) {
+              const visibleItems = skippedDetails.slice(0, 6);
+              const extraCount = skippedDetails.length - visibleItems.length;
+              warningParts.push(
+                `<strong>Warning: ${skippedInvalid} malformed item(s) could not be imported:</strong>` +
+                `<ul>${visibleItems.map(msg => `<li>${escapeHTML(msg)}</li>`).join("")}</ul>` +
+                (extraCount > 0 ? `<div style="margin-top:4px;">...and ${extraCount} more item(s).</div>` : "")
+              );
+            }
+            if (positionDependentCount > 0) {
+              warningParts.push(
+                `<div style="${skippedInvalid > 0 ? "margin-top:8px;" : ""}"><strong>Note:</strong> ${positionDependentCount} imported question(s) use position-dependent options (such as "Both A and B" or "All of the above"). Uncheck <strong>Shuffle Opts</strong> on the Practice Quiz tab if those options appear out of order.</div>`
+              );
+            }
+            warningBoxEl.innerHTML = warningParts.join("");
+            warningBoxEl.classList.remove("hidden");
+          }
+        } catch (err) {
+          statusEl.style.color = "var(--wrong-text)";
+          statusEl.textContent = "Import failed: " + err.message;
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    function renderImportHistory() {
+      const container = document.getElementById("import-history-list");
+      const batchMap = new Map();
+
+      getActiveQuestions().forEach(q => {
+        const source = q.sourceFile || "Manual Entry";
+        if (!batchMap.has(source)) {
+          batchMap.set(source, { count: 0, latestDate: q.importedAt || "" });
+        }
+        const entry = batchMap.get(source);
+        entry.count++;
+        if ((q.importedAt || "") > entry.latestDate) entry.latestDate = q.importedAt;
+      });
+
+      if (batchMap.size === 0) {
+        container.innerHTML = `<p style="color: var(--muted); font-size: 0.88rem;">No active questions stored yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      batchMap.forEach((info, sourceName) => {
+        const dateStr = info.latestDate ? new Date(info.latestDate).toLocaleDateString() : "N/A";
+        const row = document.createElement("div");
+        row.className = "history-row";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight: 600; font-size: 0.92rem;">${escapeHTML(sourceName)}</div>
+            <div style="font-size: 0.8rem; color: var(--muted);">${info.count} question(s) &bull; Added: ${escapeHTML(dateStr)}</div>
+          </div>
+          <div class="history-actions">
+            <button type="button" class="btn btn-primary btn-sm practice-batch-btn">Practice Batch</button>
+            <button type="button" class="btn btn-danger btn-sm delete-batch-btn">Move Batch to Trash (${info.count})</button>
+          </div>
+        `;
+
+        row.querySelector(".practice-batch-btn").addEventListener("click", () => {
+          selectedTopicKeys.clear();
+          selectedRegions.clear();
+          selectedFiles.clear();
+          selectedFiles.add(sourceName);
+          updateFilterButtonLabel();
+          startQuiz();
+          switchTab("quiz");
+        });
+
+        row.querySelector(".delete-batch-btn").addEventListener("click", async () => {
+          const targets = getActiveQuestions().filter(q => (q.sourceFile || "Manual Entry") === sourceName);
+          if (targets.length === 0) return;
+
+          const backupNote = targets.length >= 10
+            ? "\n\nAn automatic safety backup (.json) will also download when moved."
+            : "";
+          if (!confirm(`Move all ${targets.length} question(s) from "${sourceName}" to the Trash tab?${backupNote}`)) return;
+
+          if (!(await moveQuestionsToTrash(targets))) return;
+          renderImportHistory();
+        });
+
+        container.appendChild(row);
+      });
+    }
+
+    document.getElementById("reset-progress-btn").addEventListener("click", async () => {
+      if (!confirm("Reset the 'Attempted' and 'Missed' status on all active questions? None of your questions, stars, or revision marks will be deleted.")) return;
+      const active = getActiveQuestions();
+      const stagedReset = active.map(q => ({ ...q, attempted: false, lastWrong: false }));
+
+      try {
+        await dbPutMany(stagedReset);
+      } catch (_) {
+        return;
+      }
+
+      active.forEach(q => {
+        q.attempted = false;
+        q.lastWrong = false;
+      });
+      updateGlobalCounters();
+      startQuiz();
+      alert("All active questions are now marked as Unattempted.");
+    });
+
+    /* =========================================================================
+       10. BOOTSTRAP APPLICATION
+       ========================================================================= */
+    (async function boot() {
+      try {
+        requestPersistentStorage().then(updateBackupBanner).catch(() => {});
+        await initializeData();
+        updateGlobalCounters();
+        updateBackupBanner();
+        updateFilterButtonLabel();
+        startQuiz();
+      } catch (err) {
+        console.error("Bootstrap error:", err);
+        const fatalBanner = document.getElementById("fatal-error-banner");
+        fatalBanner.textContent = "Storage initialization error: " + (err && err.message ? err.message : "Unable to access browser storage.");
+        fatalBanner.classList.remove("hidden");
+      }
+    })();
+  </script>
+</body>
+</html>
