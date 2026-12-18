@@ -370,7 +370,7 @@
       color: #b91c1c;
     }
 
-    .star-btn, .rev-btn {
+    .star-btn, .rev-btn, .unimportant-btn {
       background: #fff;
       border: 1px solid var(--border);
       border-radius: 999px;
@@ -392,6 +392,12 @@
       background: #f3e8ff;
       border-color: var(--rev-color);
       color: #6d28d9;
+    }
+
+    .unimportant-btn.marked {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #b91c1c;
     }
 
     .question-text {
@@ -744,6 +750,10 @@
             &#9733; Important Only (<span id="starred-count">0</span>)
           </label>
           <label class="toggle-label">
+            <input type="checkbox" id="filter-unimportant" />
+            Unimportant Only (<span id="unimportant-count">0</span>)
+          </label>
+          <label class="toggle-label">
             <input type="checkbox" id="filter-revision" />
             &#8635; Extra Revision Only (<span id="revision-count">0</span>)
           </label>
@@ -803,6 +813,7 @@
           <div class="card-header-actions">
             <button id="star-toggle-btn" class="star-btn" type="button" title="Shortcut: S">&#9734; Mark Important</button>
             <button id="rev-toggle-btn" class="rev-btn" type="button" title="Shortcut: R">&#8635; Mark Revision</button>
+            <button id="unimportant-toggle-btn" class="unimportant-btn" type="button">Mark Unimportant</button>
           </div>
         </div>
 
@@ -1320,6 +1331,7 @@
           correct: correctIdx,
           explanation: finalExplanation,
           starred: Boolean(item.starred),
+          unimportant: Boolean(item.unimportant),
           revision: Boolean(item.revision),
           attempted: Boolean(item.attempted),
           lastWrong: Boolean(item.lastWrong),
@@ -1724,6 +1736,7 @@
       document.getElementById("nav-count").textContent = active.length;
       document.getElementById("trash-nav-count").textContent = trashed.length;
       document.getElementById("starred-count").textContent = active.filter(q => q.starred).length;
+      document.getElementById("unimportant-count").textContent = active.filter(q => q.unimportant).length;
       document.getElementById("revision-count").textContent = active.filter(q => q.revision).length;
       document.getElementById("unattempted-count").textContent = active.filter(q => !q.attempted).length;
       document.getElementById("missed-count").textContent = active.filter(q => q.lastWrong).length;
@@ -1924,11 +1937,13 @@
 
     function getFilteredPool() {
       const onlyStarred = document.getElementById("filter-starred").checked;
+      const onlyUnimportant = document.getElementById("filter-unimportant").checked;
       const onlyRevision = document.getElementById("filter-revision").checked;
       const onlyUnattempted = document.getElementById("filter-unattempted").checked;
       const onlyMissed = document.getElementById("filter-missed").checked;
 
       return getActiveQuestions().filter(q => {
+        if (onlyUnimportant ? !q.unimportant : q.unimportant) return false;
         if (onlyStarred && !q.starred) return false;
         if (onlyRevision && !q.revision) return false;
         if (onlyUnattempted && q.attempted) return false;
@@ -2005,7 +2020,7 @@
       const lengthVal = document.getElementById("session-length").value;
 
       let pool = customQuestionObjects
-        ? customQuestionObjects.filter(q => !q.deleted)
+        ? customQuestionObjects.filter(q => !q.deleted && (document.getElementById("filter-unimportant").checked ? q.unimportant : !q.unimportant))
         : getFilteredPool();
 
       if (shouldShuffleQs) {
@@ -2089,6 +2104,10 @@
       const revBtn = document.getElementById("rev-toggle-btn");
       revBtn.classList.toggle("revised", Boolean(q.revision));
       revBtn.innerHTML = q.revision ? "&#8635; Extra Revision" : "&#8635; Mark Revision";
+
+      const unimportantBtn = document.getElementById("unimportant-toggle-btn");
+      unimportantBtn.classList.toggle("marked", Boolean(q.unimportant));
+      unimportantBtn.textContent = q.unimportant ? "Unmark Unimportant" : "Mark Unimportant";
 
       document.getElementById("question-text").textContent = q.question;
 
@@ -2218,6 +2237,22 @@
       }
     }
 
+    async function toggleCurrentUnimportant() {
+      if (staleTab) return;
+      const item = sessionItems[currentIndex];
+      if (!item) return;
+      const q = item.questionObj;
+
+      try {
+        await saveFlags(q, cur => ({ unimportant: !cur.unimportant }));
+        recordDataChange(1);
+        updateGlobalCounters();
+        startQuiz();
+      } catch (_) {
+        // Keep previous unimportant state on disk failure
+      }
+    }
+
     function showSummary() {
       document.getElementById("quiz-active-area").classList.add("hidden");
       const summaryArea = document.getElementById("quiz-summary-area");
@@ -2260,6 +2295,11 @@
       toggleCurrentRevision();
     });
 
+    document.getElementById("unimportant-toggle-btn").addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      toggleCurrentUnimportant();
+    });
+
     document.getElementById("think-mode").addEventListener("change", () => {
       if (sessionItems.length > 0 && !document.getElementById("quiz-active-area").classList.contains("hidden")) {
         renderQuestion();
@@ -2286,6 +2326,7 @@
 
     document.getElementById("session-length").addEventListener("change", () => startQuiz());
     document.getElementById("filter-starred").addEventListener("change", () => startQuiz());
+    document.getElementById("filter-unimportant").addEventListener("change", () => startQuiz());
     document.getElementById("filter-revision").addEventListener("change", () => startQuiz());
     document.getElementById("filter-unattempted").addEventListener("change", (e) => {
       if (e.target.checked) {
@@ -2311,6 +2352,7 @@
       selectedRegions.clear();
       selectedFiles.clear();
       document.getElementById("filter-starred").checked = false;
+      document.getElementById("filter-unimportant").checked = false;
       document.getElementById("filter-revision").checked = false;
       document.getElementById("filter-unattempted").checked = false;
       document.getElementById("filter-missed").checked = false;
@@ -2474,6 +2516,7 @@
             correct,
             explanation,
             starred,
+            unimportant: false,
             revision,
             attempted: false,
             lastWrong: false,
@@ -2696,6 +2739,9 @@
               <button type="button" class="rev-btn ${q.revision ? "revised" : ""}" style="padding: 2px 8px; font-size: 0.78rem;" title="Toggle Extra Revision">
                 &#8635;
               </button>
+              <button type="button" class="unimportant-btn ${q.unimportant ? "marked" : ""}" style="padding: 2px 8px; font-size: 0.78rem;" title="Toggle Unimportant">
+                ${q.unimportant ? "!" : "?"}
+              </button>
               <span class="badge badge-subject">${escapeHTML(q.subject || "General")}</span>
               ${q.subtopic ? `<span class="badge badge-subtopic">${escapeHTML(q.subtopic)}</span>` : ""}
               ${q.region ? `<span class="badge badge-region">${escapeHTML(q.region)}</span>` : ""}
@@ -2745,6 +2791,21 @@
             }
           } catch (_) {
             // Keep previous revision state on disk failure
+          }
+        });
+
+        div.querySelector(".unimportant-btn").addEventListener("click", async () => {
+          try {
+            await saveFlags(q, cur => ({ unimportant: !cur.unimportant }));
+            recordDataChange(1);
+            updateGlobalCounters();
+            renderManageList();
+            if (document.getElementById("filter-unimportant").checked ||
+                (sessionItems.some(item => item.questionObj.id === q.id) && !getFilteredPool().some(item => item.id === q.id))) {
+              startQuiz();
+            }
+          } catch (_) {
+            // Keep previous unimportant state on disk failure
           }
         });
 
