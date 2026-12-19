@@ -1083,7 +1083,7 @@
         <hr style="border: 0; border-top: 1px solid var(--border); margin: 16px 0;" />
 
         <div style="margin-bottom: 18px;">
-          <h2 style="font-size: 1.1rem; margin-bottom: 6px;">3. Import History (Practice or Delete by File Batch)</h2>
+          <h2 style="font-size: 1.1rem; margin-bottom: 6px;">3. Import History (Practice, Restore, or Delete by Batch)</h2>
           <p style="font-size: 0.88rem; color: var(--muted); margin-bottom: 8px;">
             Practice a single uploaded <code>.json</code> file on its own or move an entire batch to Trash without affecting your other questions.
           </p>
@@ -1221,6 +1221,18 @@
       return typeof id === "string" && /^(?:(?:rec|q|imp)_\d{10,}_|starter_\d+$)/.test(id.trim());
     }
 
+    function createBatchId(existingIds = null) {
+      let batchId;
+      do {
+        const randomPart = window.crypto && typeof window.crypto.randomUUID === "function"
+          ? window.crypto.randomUUID()
+          : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+        batchId = `batch_${randomPart}`;
+      } while (existingIds && existingIds.has(batchId));
+      if (existingIds) existingIds.add(batchId);
+      return batchId;
+    }
+
     // Does the note name a different letter than the one marked correct?
     function noteLetterClash(note, q) {
       const text = String(note || "");
@@ -1337,6 +1349,9 @@
           lastWrong: Boolean(item.lastWrong),
           deleted: Boolean(item.deleted),
           deletedAt: item.deleted ? (item.deletedAt || new Date().toISOString()) : null,
+          batchId: (typeof item.batchId === "string" && item.batchId.trim())
+            ? item.batchId.trim()
+            : "",
           sourceFile: (typeof item.sourceFile === "string" && item.sourceFile.trim())
             ? item.sourceFile.trim()
             : "Manual Entry",
@@ -1555,6 +1570,24 @@
       await openDatabase();
       let stored = await dbGetAll();
 
+      const knownBatchIds = new Set(
+        stored.map(item => item && typeof item.batchId === "string" ? item.batchId.trim() : "")
+          .filter(Boolean)
+      );
+      const migratedBatchIds = new Map();
+      const recordsNeedingBatchIds = stored.filter(item =>
+        !item || typeof item.batchId !== "string" || !item.batchId.trim()
+      ).map(item => {
+        const migrated = { ...item, batchId: createBatchId(knownBatchIds) };
+        migratedBatchIds.set(item.id, migrated);
+        return migrated;
+      });
+      if (recordsNeedingBatchIds.length > 0) {
+        await dbPutMany(recordsNeedingBatchIds);
+        stored = stored.map(item => migratedBatchIds.get(item.id) || item);
+        recordDataChange(recordsNeedingBatchIds.length);
+      }
+
       const alreadyMigrated = safeGetStorage(META_V1_MIGRATED_KEY);
       const v1Raw = safeGetStorage(V1_STORAGE_KEY);
 
@@ -1569,7 +1602,11 @@
 
         if (Array.isArray(v1Items) && v1Items.length > 0) {
           const migrated = v1Items
-            .map((q, idx) => sanitizeQuestionRecord({ ...q, sourceFile: "Migrated from Previous Version" }, idx))
+            .map((q, idx) => sanitizeQuestionRecord({
+              ...q,
+              batchId: createBatchId(knownBatchIds),
+              sourceFile: "Migrated from Previous Version"
+            }, idx))
             .filter(Boolean);
           if (migrated.length > 0) {
             await dbPutMany(migrated);
@@ -1584,7 +1621,9 @@
 
       const starterSeeded = safeGetStorage(META_STARTER_SEEDED_KEY);
       if (stored.length === 0 && !starterSeeded) {
-        await dbPutMany(STARTER_QUESTIONS);
+        const starterBatchId = createBatchId(knownBatchIds);
+        const starterQuestions = STARTER_QUESTIONS.map(q => ({ ...q, batchId: starterBatchId }));
+        await dbPutMany(starterQuestions);
         stored = await dbGetAll();
       }
       if (!starterSeeded) {
@@ -1678,9 +1717,9 @@
     function getQuestionFingerprint(q) {
       const stem = normalizeQuestionText(q.question);
       const sortedOpts = Array.isArray(q.options)
-        ? q.options.map(normalizeQuestionText).sort().join("||")
-        : "";
-      return `${stem}::${sortedOpts}`;
+        ? q.options.map(normalizeQuestionText).sort()
+        : [];
+      return JSON.stringify([stem, sortedOpts]);
     }
 
     function shuffleArray(arr) {
@@ -1748,16 +1787,19 @@
     let selectedTopicKeys = new Set();
     let selectedRegions = new Set();
     let selectedFiles = new Set();
+    let selectedBatchIds = new Set();
 
     function pruneStaleFilters() {
       const validTopicKeys = new Set();
       const validRegions = new Set();
       const validFiles = new Set();
+      const validBatchIds = new Set();
 
       getActiveQuestions().forEach(q => {
         validTopicKeys.add(`${q.subject || "General"}||${q.subtopic || ""}`);
         validRegions.add(q.region || "National / General");
         validFiles.add(q.sourceFile || "Manual Entry");
+        if (q.batchId) validBatchIds.add(q.batchId);
       });
 
       selectedTopicKeys.forEach(k => {
@@ -1768,6 +1810,9 @@
       });
       selectedFiles.forEach(f => {
         if (!validFiles.has(f)) selectedFiles.delete(f);
+      });
+      selectedBatchIds.forEach(batchId => {
+        if (!validBatchIds.has(batchId)) selectedBatchIds.delete(batchId);
       });
 
       updateFilterButtonLabel();
@@ -1897,11 +1942,11 @@
 
     function updateFilterButtonLabel() {
       const btn = document.getElementById("toggle-filter-btn");
-      const totalActive = selectedTopicKeys.size + selectedRegions.size + selectedFiles.size;
+      const totalActive = selectedTopicKeys.size + selectedRegions.size + selectedFiles.size + selectedBatchIds.size;
       const isOpen = !document.getElementById("filter-drawer").classList.contains("hidden");
       const arrow = isOpen ? "\u25B4" : "\u25BE";
       btn.textContent = totalActive === 0
-        ? `Filter Topics, Region & Files (All) ${arrow}`
+        ? `Filter Topics, Region, Files & Batches (All) ${arrow}`
         : `Filters Active (${totalActive}) ${arrow}`;
     }
 
@@ -1921,6 +1966,7 @@
       selectedTopicKeys.clear();
       selectedRegions.clear();
       selectedFiles.clear();
+      selectedBatchIds.clear();
       document.getElementById("filter-search").value = "";
       buildFilterDrawer();
       updateFilterButtonLabel();
@@ -1963,6 +2009,8 @@
           const file = q.sourceFile || "Manual Entry";
           if (!selectedFiles.has(file)) return false;
         }
+
+        if (selectedBatchIds.size > 0 && !selectedBatchIds.has(q.batchId)) return false;
 
         return true;
       });
@@ -2351,6 +2399,7 @@
       selectedTopicKeys.clear();
       selectedRegions.clear();
       selectedFiles.clear();
+      selectedBatchIds.clear();
       document.getElementById("filter-starred").checked = false;
       document.getElementById("filter-unimportant").checked = false;
       document.getElementById("filter-revision").checked = false;
@@ -2522,6 +2571,7 @@
             lastWrong: false,
             deleted: false,
             deletedAt: null,
+            batchId: createBatchId(new Set(allQuestions.map(q => q.batchId).filter(Boolean))),
             sourceFile: "Manual Entry",
             importedAt: new Date().toISOString()
           };
@@ -3170,6 +3220,13 @@
           }
 
           const batchTimestamp = new Date().toISOString();
+          const knownBatchIds = new Set(allQuestions.map(q => q.batchId).filter(Boolean));
+          parsed.forEach(item => {
+            if (isAppRecordId(item && item.id) && typeof item.batchId === "string" && item.batchId.trim()) {
+              knownBatchIds.add(item.batchId.trim());
+            }
+          });
+          const uploadBatchId = createBatchId(knownBatchIds);
           const newItems = [];
           const newItemsSet = new Set();
           const backupItems = new Set();
@@ -3190,9 +3247,14 @@
           let positionDependentCount = 0;
 
           parsed.forEach((item, idx) => {
+            const fromBackup = isAppRecordId(item && item.id);
+            const batchId = fromBackup && typeof item.batchId === "string" && item.batchId.trim()
+              ? item.batchId.trim()
+              : fromBackup ? createBatchId(knownBatchIds) : uploadBatchId;
             const { record: cleanItem, error } = validateAndSanitizeQuestion(
               {
                 ...item,
+                batchId,
                 sourceFile: (item && item.sourceFile) ? item.sourceFile : file.name,
                 importedAt: (item && item.importedAt) ? item.importedAt : batchTimestamp
               },
@@ -3208,7 +3270,6 @@
               return;
             }
 
-            const fromBackup = isAppRecordId(item.id);
             if (!fromBackup) {
               const clash = noteLetterClash(item.explanation, cleanItem);
               if (clash) {
@@ -3380,6 +3441,7 @@
             selectedTopicKeys.clear();
             selectedRegions.clear();
             selectedFiles.clear();
+            selectedBatchIds.clear();
           } else {
             const patchedClones = Array.from(pendingPatches.values());
             const toPersist = [...newItems, ...patchedClones];
@@ -3443,55 +3505,75 @@
       const container = document.getElementById("import-history-list");
       const batchMap = new Map();
 
-      getActiveQuestions().forEach(q => {
-        const source = q.sourceFile || "Manual Entry";
-        if (!batchMap.has(source)) {
-          batchMap.set(source, { count: 0, latestDate: q.importedAt || "" });
+      allQuestions.forEach(q => {
+        const batchId = q.batchId;
+        if (!batchId) return;
+        if (!batchMap.has(batchId)) {
+          batchMap.set(batchId, {
+            source: q.sourceFile || "Manual Entry",
+            activeCount: 0,
+            trashedCount: 0,
+            latestDate: q.importedAt || ""
+          });
         }
-        const entry = batchMap.get(source);
-        entry.count++;
+        const entry = batchMap.get(batchId);
+        if (q.deleted) entry.trashedCount++;
+        else entry.activeCount++;
         if ((q.importedAt || "") > entry.latestDate) entry.latestDate = q.importedAt;
       });
 
       if (batchMap.size === 0) {
-        container.innerHTML = `<p style="color: var(--muted); font-size: 0.88rem;">No active questions stored yet.</p>`;
+        container.innerHTML = `<p style="color: var(--muted); font-size: 0.88rem;">No questions stored yet.</p>`;
         return;
       }
 
       container.innerHTML = "";
-      batchMap.forEach((info, sourceName) => {
+      batchMap.forEach((info, batchId) => {
         const dateStr = info.latestDate ? new Date(info.latestDate).toLocaleDateString() : "N/A";
         const row = document.createElement("div");
         row.className = "history-row";
         row.innerHTML = `
           <div>
-            <div style="font-weight: 600; font-size: 0.92rem;">${escapeHTML(sourceName)}</div>
-            <div style="font-size: 0.8rem; color: var(--muted);">${info.count} question(s) &bull; Added: ${escapeHTML(dateStr)}</div>
+            <div style="font-weight: 600; font-size: 0.92rem;">${escapeHTML(info.source)}</div>
+            <div style="font-size: 0.8rem; color: var(--muted);">${info.activeCount} active &bull; ${info.trashedCount} in Trash &bull; Added: ${escapeHTML(dateStr)} &bull; Batch: ${escapeHTML(batchId.slice(-8))}</div>
           </div>
           <div class="history-actions">
-            <button type="button" class="btn btn-primary btn-sm practice-batch-btn">Practice Batch</button>
-            <button type="button" class="btn btn-danger btn-sm delete-batch-btn">Move Batch to Trash (${info.count})</button>
+            ${info.activeCount > 0 ? `<button type="button" class="btn btn-primary btn-sm practice-batch-btn">Practice Batch</button>` : ""}
+            ${info.trashedCount > 0 ? `<button type="button" class="btn btn-outline btn-sm restore-batch-btn">Restore Batch (${info.trashedCount})</button>` : ""}
+            ${info.activeCount > 0 ? `<button type="button" class="btn btn-danger btn-sm delete-batch-btn">Move Batch to Trash (${info.activeCount})</button>` : ""}
           </div>
         `;
 
-        row.querySelector(".practice-batch-btn").addEventListener("click", () => {
+        const practiceButton = row.querySelector(".practice-batch-btn");
+        if (practiceButton) practiceButton.addEventListener("click", () => {
           selectedTopicKeys.clear();
           selectedRegions.clear();
           selectedFiles.clear();
-          selectedFiles.add(sourceName);
+          selectedBatchIds.clear();
+          selectedBatchIds.add(batchId);
           updateFilterButtonLabel();
           startQuiz();
           switchTab("quiz");
         });
 
-        row.querySelector(".delete-batch-btn").addEventListener("click", async () => {
-          const targets = getActiveQuestions().filter(q => (q.sourceFile || "Manual Entry") === sourceName);
+        const restoreButton = row.querySelector(".restore-batch-btn");
+        if (restoreButton) restoreButton.addEventListener("click", async () => {
+          const targets = getTrashedQuestions().filter(q => q.batchId === batchId);
+          if (targets.length === 0) return;
+          if (!confirm(`Restore all ${targets.length} question(s) from "${info.source}"?`)) return;
+          if (!(await restoreQuestionsFromTrash(targets))) return;
+          renderImportHistory();
+        });
+
+        const deleteButton = row.querySelector(".delete-batch-btn");
+        if (deleteButton) deleteButton.addEventListener("click", async () => {
+          const targets = getActiveQuestions().filter(q => q.batchId === batchId);
           if (targets.length === 0) return;
 
           const backupNote = targets.length >= 10
             ? "\n\nAn automatic safety backup (.json) will also download when moved."
             : "";
-          if (!confirm(`Move all ${targets.length} question(s) from "${sourceName}" to the Trash tab?${backupNote}`)) return;
+          if (!confirm(`Move all ${targets.length} question(s) from "${info.source}" to the Trash tab?${backupNote}`)) return;
 
           if (!(await moveQuestionsToTrash(targets))) return;
           renderImportHistory();
